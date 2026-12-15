@@ -133,8 +133,8 @@ tr.sel td{background:var(--soft)}
         <div id="chart"></div>
       </section>
       <div class="two">
-        <section class="panel"><div class="panel-h"><h2>Ingresos por empresa</h2></div><div class="bars" id="byMaker"></div></section>
-        <section class="panel"><div class="panel-h"><h2>Gastos por categoría</h2></div><div class="bars" id="byCat"></div></section>
+        <section class="panel"><div class="panel-h"><h2>Ingresos por <select id="gIn" style="font:inherit;font-weight:700;border:0;background:transparent"><option value="fabricante">empresa</option><option value="subcategoria">subcategoría</option></select></h2></div><div class="bars" id="byMaker"></div></section>
+        <section class="panel"><div class="panel-h"><h2>Gastos por <select id="gOut" style="font:inherit;font-weight:700;border:0;background:transparent"><option value="categoria">categoría</option><option value="subcategoria">subcategoría</option></select></h2></div><div class="bars" id="byCat"></div></section>
       </div>
     </div>
 
@@ -154,6 +154,8 @@ tr.sel td{background:var(--soft)}
         <label id="lblCat" hidden>Categoría
           <select id="fCat"></select>
         </label>
+        <label>Subcategoría <span class="note" style="display:inline">(opcional)</span><input id="fSub" list="subList" placeholder="Ej. Viaje Dubai Dic 2026"></label>
+        <datalist id="subList"></datalist>
         <div class="row2">
           <label>Importe base (€)<input id="fBase" type="number" step="0.01" inputmode="decimal" required></label>
           <label>IVA (€)<input id="fIva" type="number" step="0.01" inputmode="decimal" value="0"></label>
@@ -256,6 +258,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function toRec(r,from,to){
     var rec={num:r.num,fecha:r.fecha,base:nz(r.base),iva:nz(r.iva)},w=whoOf(r,from);
     if(to==="in")rec.fabricante=w;else{rec.empresa=w;rec.categoria=r.categoria||"Otros"}
+    rec.subcategoria=r.subcategoria||"";
     return rec;
   }
   function matchRule(num,who){
@@ -324,8 +327,8 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
       '<div class="kpi main"><div class="l">Resultado</div><div class="v">'+eur.format(res)+'</div><div class="n">Ingresos − gastos, sin IVA</div></div>'+
       '<div class="kpi"><div class="l">IVA a ingresar</div><div class="v'+(ivaNet<0?' neg':'')+'">'+eur.format(ivaNet)+'</div><div class="n">Repercutido '+eur.format(vi)+' − soportado '+eur.format(ve)+'</div></div>';
     renderChart();
-    renderBars("byMaker",group(inc,"fabricante"),"var(--in)","Aún no hay ingresos en este periodo.");
-    renderBars("byCat",group(exp,"categoria"),"var(--out)","Aún no hay gastos en este periodo.");
+    renderBars("byMaker",group(inc,$("gIn").value),"var(--in)","Aún no hay ingresos en este periodo.");
+    renderBars("byCat",group(exp,$("gOut").value),"var(--out)","Aún no hay gastos en este periodo.");
     renderTable();renderRules();
     $("storeNote").textContent="Los datos se guardan en la nube y se comparten entre todos tus dispositivos.";
   }
@@ -387,23 +390,23 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     var head='<thead><tr><th class="c1"><input type="checkbox" id="selAll" aria-label="Seleccionar todas"></th><th>Nº factura</th>'+
       '<th data-sort="fecha" style="cursor:pointer">Fecha'+sortArrow("fecha")+'</th>'+
       '<th data-sort="empresa" style="cursor:pointer">Empresa'+sortArrow("empresa")+'</th>'+
-      '<th>'+(isIn?'Tipo':'Categoría')+'</th>'+
+      '<th>'+(isIn?'Tipo':'Categoría')+'</th><th>Subcategoría</th>'+
       '<th class="num">Base</th><th class="num">IVA</th>'+
       '<th class="num" data-sort="total" style="cursor:pointer">Total'+sortArrow("total")+'</th><th></th></tr></thead>';
     if(!rows.length){
-      $("tbl").innerHTML=head+'<tbody><tr><td colspan="9" class="empty">'+(isIn?'No hay ingresos':'No hay gastos')+' en este periodo. Añade el primero con el formulario.</td></tr></tbody>';afterTable([]);return;
+      $("tbl").innerHTML=head+'<tbody><tr><td colspan="10" class="empty">'+(isIn?'No hay ingresos':'No hay gastos')+' en este periodo. Añade el primero con el formulario.</td></tr></tbody>';afterTable([]);return;
     }
     var tot=0;
     var body=rows.map(function(r){
       var t=nz(r.base)+nz(r.iva);tot+=t;
       var conf=state.confirmId===r.id;
       return '<tr class="'+(state.sel[r.id]?'sel':'')+'"><td class="c1"><input type="checkbox" data-act="pick" data-id="'+esc(r.id)+'"'+(state.sel[r.id]?' checked':'')+' aria-label="Seleccionar factura '+esc(r.num)+'"></td><td>'+esc(r.num)+'</td><td>'+fdate(r.fecha)+'</td><td>'+esc(isIn?r.fabricante:r.empresa)+'</td>'+
-        '<td><span class="pill">'+esc(isIn?subLabel(r.num):r.categoria)+'</span></td>'+
+        '<td><span class="pill">'+esc(isIn?subLabel(r.num):r.categoria)+'</span></td><td>'+esc(r.subcategoria||"")+'</td>'+
         '<td class="num">'+eur.format(nz(r.base))+'</td><td class="num">'+eur.format(nz(r.iva))+'</td><td class="num">'+eur.format(t)+'</td>'+
         '<td class="acts"><button class="btn ghost small" data-act="edit" data-id="'+esc(r.id)+'">Editar</button> '+
         '<button class="btn small danger" data-act="del" data-id="'+esc(r.id)+'">'+(conf?'¿Borrar?':'Borrar')+'</button></td></tr>';
     }).join("");
-    $("tbl").innerHTML=head+'<tbody>'+body+'</tbody><tfoot><tr><td colspan="'+5+'"><strong>Total</strong></td><td class="num"><strong>'+eur.format(sum(rows,"base"))+'</strong></td><td class="num"><strong>'+eur.format(sum(rows,"iva"))+'</strong></td><td class="num"><strong>'+eur.format(tot)+'</strong></td><td></td></tr></tfoot>';
+    $("tbl").innerHTML=head+'<tbody>'+body+'</tbody><tfoot><tr><td colspan="'+6+'"><strong>Total</strong></td><td class="num"><strong>'+eur.format(sum(rows,"base"))+'</strong></td><td class="num"><strong>'+eur.format(sum(rows,"iva"))+'</strong></td><td class="num"><strong>'+eur.format(tot)+'</strong></td><td></td></tr></tfoot>';
     afterTable(rows);
   }
   function topCats(rows,isIn){
@@ -425,7 +428,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   }
   function visibleRows(){
     var isIn=state.list==="in",rows=(isIn?state.ingresos:state.gastos).filter(inPeriod),q=$("q").value.trim().toLowerCase();
-    if(q)rows=rows.filter(function(r){return[r.num,r.fabricante,r.empresa,r.categoria].join(" ").toLowerCase().indexOf(q)>=0});
+    if(q)rows=rows.filter(function(r){return[r.num,r.fabricante,r.empresa,r.categoria,r.subcategoria].join(" ").toLowerCase().indexOf(q)>=0});
     if(state.sub!=="all")rows=rows.filter(function(r){return isIn?subOf(r.num)===state.sub:(r.categoria||"Otros")===state.sub});
     return rows;
   }
@@ -436,7 +439,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     b.hidden=n===0;if(!n){state.bulkConfirm=false;return}
     b.innerHTML='<span>'+n+' seleccionada'+(n>1?'s':'')+'</span>'+
       (state.bulkConfirm?'<button class="btn danger" data-bulk="go" type="button">Sí, eliminar '+n+'</button><button class="btn ghost" data-bulk="no" type="button">No</button>'
-        :'<button class="btn ghost" data-bulk="move" type="button">Pasar a '+(state.list==="in"?"gastos":"ingresos")+'</button><button class="btn danger" data-bulk="ask" type="button">Eliminar seleccionadas</button><button class="btn ghost" data-bulk="clear" type="button">Quitar selección</button>');
+        :'<input id="bulkSub" list="subList" placeholder="Subcategoría…" style="max-width:190px"><button class="btn ghost" data-bulk="sub" type="button">Asignar subcategoría</button><button class="btn ghost" data-bulk="move" type="button">Pasar a '+(state.list==="in"?"gastos":"ingresos")+'</button><button class="btn danger" data-bulk="ask" type="button">Eliminar seleccionadas</button><button class="btn ghost" data-bulk="clear" type="button">Quitar selección</button>');
   }
 
   /* ---------- formulario ---------- */
@@ -448,6 +451,8 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     $("btnSave").textContent=(state.editId?(state.editKind&&state.editKind!==k?"Mover como ":"Actualizar "):"Guardar ")+(k==="in"?"ingreso":"gasto");
     hint();
     var names={};(k==="in"?state.ingresos:state.gastos).forEach(function(r){var n=k==="in"?r.fabricante:r.empresa;if(n)names[n]=1});
+    var subs={};(k==="in"?state.ingresos:state.gastos).forEach(function(r){if(r.subcategoria)subs[r.subcategoria]=1});
+    $("subList").innerHTML=Object.keys(subs).sort().map(function(n){return'<option value="'+esc(n)+'">'}).join("");
     $("whoList").innerHTML=Object.keys(names).sort().map(function(n){return'<option value="'+esc(n)+'">'}).join("");
   }
   function resetForm(){
@@ -467,6 +472,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     if(!state.editId){var rk=matchRule(num,who);if(rk&&rk!==k){k=rk;note=" Regla automática: guardada como "+(k==="in"?"ingreso":"gasto")+"."}}
     var rec={num:num,fecha:$("fDate").value,base:nz($("fBase").value),iva:nz($("fIva").value)};
     if(k==="in")rec.fabricante=who;else{rec.empresa=who;rec.categoria=$("fCat").value}
+    rec.subcategoria=$("fSub").value.trim();
     var dup=(k==="in"?state.ingresos:state.gastos).some(function(r){return r.num===rec.num&&r.id!==state.editId&&whoOf(r,k)===who});
     if(dup){msg("Ya existe una factura con ese número para esa empresa.",true);return}
     var wasEdit=!!state.editId,editId=state.editId,from=state.editKind,moving=wasEdit&&from&&from!==k;
@@ -484,6 +490,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("lstOut").onclick=function(){state.list="out";state.sub="all";state.confirmId=null;state.sel={};state.bulkConfirm=false;syncList();renderTable()};
   $("q").oninput=renderTable;
   $("subTabs").addEventListener("click",function(e){var b=e.target.closest("button[data-sub]");if(!b)return;state.sub=b.dataset.sub;state.sel={};state.bulkConfirm=false;renderTable()});
+  $("gIn").onchange=render;$("gOut").onchange=render;
   $("fYear").onchange=render;$("fPeriod").onchange=render;
   $("tbl").addEventListener("change",function(e){
     var el=e.target;
@@ -493,7 +500,16 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("bulk").addEventListener("click",function(e){
     var b=e.target.closest("button[data-bulk]");if(!b)return;
     var a=b.dataset.bulk,k=state.list;
-    if(a==="move"){
+    if(a==="sub"){
+      var sv=($("bulkSub").value||"").trim(),sids=selIds(),srows=k==="in"?state.ingresos:state.gastos,sn=0;b.disabled=true;
+      sids.reduce(function(ch,id){return ch.then(function(){
+        var r=srows.filter(function(x){return x.id===id})[0];if(!r)return;
+        var rec=Object.assign({},r);delete rec.id;rec.subcategoria=sv;
+        return save(k,rec,id).then(function(){sn++})})},Promise.resolve())
+        .then(function(){msg(sn+" factura"+(sn>1?"s":"")+(sv?" asignadas a la subcategoría «"+sv+"».":" sin subcategoría."));render()})
+        .catch(function(){msg("No se pudieron actualizar todas.",true);render()});
+    }
+    else if(a==="move"){
       var mids=selIds();b.disabled=true;
       moveRows(mids,k).then(function(n){msg(n+" factura"+(n>1?"s movidas":" movida")+" a "+(k==="in"?"gastos":"ingresos")+".");render()})
         .catch(function(){msg("No se pudieron mover todas las facturas.",true);render()});
@@ -523,6 +539,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
       state.editId=null;state.kind=k;setKind(k);state.editId=id;state.editKind=k;
       $("fNum").value=r.num||"";$("fDate").value=r.fecha||"";$("fWho").value=(k==="in"?r.fabricante:r.empresa)||"";
       if(k==="out")$("fCat").value=r.categoria||"Otros";
+      $("fSub").value=r.subcategoria||"";
       $("fBase").value=r.base;$("fIva").value=r.iva;
       $("btnCancel").hidden=false;setKind(k);msg("Editando factura "+r.num+". Cambia entre Ingreso y Gasto arriba para moverla.");
       $("fNum").focus();
@@ -534,7 +551,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   /* ---------- CSV ---------- */
   $("btnCsv").onclick=function(){
     var isIn=state.list==="in",rows=(isIn?state.ingresos:state.gastos).filter(inPeriod);
-    var cols=isIn?["num","fecha","fabricante","tipo","base","iva"]:["num","fecha","empresa","categoria","base","iva"];
+    var cols=isIn?["num","fecha","fabricante","tipo","subcategoria","base","iva"]:["num","fecha","empresa","categoria","subcategoria","base","iva"];
     var csv=[cols.map(function(c){return c==="fabricante"?"empresa":c}).join(";")].concat(rows.map(function(r){return cols.map(function(c){var v=c==="tipo"?subLabel(r.num):r[c]==null?"":String(r[c]);if(c==="base"||c==="iva")v=v.replace(".",",");return'"'+v.replace(/"/g,'""')+'"'}).join(";")})).join("\n");
     var name=(isIn?"ingresos":"gastos")+"-"+$("fYear").value+".csv";
     try{

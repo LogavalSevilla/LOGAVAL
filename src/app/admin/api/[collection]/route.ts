@@ -13,9 +13,9 @@ export async function GET(
 
   let rows;
   if (collection === "ingresos") {
-    rows = await sql`SELECT id, num, fecha, fabricante, base, iva FROM ingresos ORDER BY fecha DESC`;
+    rows = await sql`SELECT id, num, fecha, fabricante, base, iva, COALESCE(subcategoria, '') AS subcategoria FROM ingresos ORDER BY fecha DESC`;
   } else if (collection === "gastos") {
-    rows = await sql`SELECT id, num, fecha, empresa, categoria, base, iva FROM gastos ORDER BY fecha DESC`;
+    rows = await sql`SELECT id, num, fecha, empresa, categoria, base, iva, COALESCE(subcategoria, '') AS subcategoria FROM gastos ORDER BY fecha DESC`;
   } else if (collection === "documentos") {
     rows = await sql`SELECT id, marca, nombre, url, size, fecha, categoria FROM documentos ORDER BY fecha DESC`;
   } else {

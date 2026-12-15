@@ -19,12 +19,13 @@ export async function PUT(
     const fabricante = String(body.fabricante ?? "");
     const base = Number(body.base) || 0;
     const iva = Number(body.iva) || 0;
+    const subcategoria = String(body.subcategoria ?? "");
     await sql`
-      INSERT INTO ingresos (id, num, fecha, fabricante, base, iva)
-      VALUES (${id}, ${num}, ${fecha}, ${fabricante}, ${base}, ${iva})
+      INSERT INTO ingresos (id, num, fecha, fabricante, base, iva, subcategoria)
+      VALUES (${id}, ${num}, ${fecha}, ${fabricante}, ${base}, ${iva}, ${subcategoria})
       ON CONFLICT (id) DO UPDATE SET
         num = EXCLUDED.num, fecha = EXCLUDED.fecha, fabricante = EXCLUDED.fabricante,
-        base = EXCLUDED.base, iva = EXCLUDED.iva
+        base = EXCLUDED.base, iva = EXCLUDED.iva, subcategoria = EXCLUDED.subcategoria
     `;
   } else if (collection === "gastos") {
     const num = String(body.num ?? "");
@@ -33,12 +34,14 @@ export async function PUT(
     const categoria = String(body.categoria ?? "");
     const base = Number(body.base) || 0;
     const iva = Number(body.iva) || 0;
+    const subcategoria = String(body.subcategoria ?? "");
     await sql`
-      INSERT INTO gastos (id, num, fecha, empresa, categoria, base, iva)
-      VALUES (${id}, ${num}, ${fecha}, ${empresa}, ${categoria}, ${base}, ${iva})
+      INSERT INTO gastos (id, num, fecha, empresa, categoria, base, iva, subcategoria)
+      VALUES (${id}, ${num}, ${fecha}, ${empresa}, ${categoria}, ${base}, ${iva}, ${subcategoria})
       ON CONFLICT (id) DO UPDATE SET
         num = EXCLUDED.num, fecha = EXCLUDED.fecha, empresa = EXCLUDED.empresa,
-        categoria = EXCLUDED.categoria, base = EXCLUDED.base, iva = EXCLUDED.iva
+        categoria = EXCLUDED.categoria, base = EXCLUDED.base, iva = EXCLUDED.iva,
+        subcategoria = EXCLUDED.subcategoria
     `;
   } else if (collection === "documentos") {
     const existing = await sql`SELECT marca, nombre, url, size, fecha, categoria FROM documentos WHERE id = ${id}`;

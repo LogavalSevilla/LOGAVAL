@@ -57,6 +57,8 @@ export function ensureSchema(): Promise<void> {
       )`,
     ])
       .then(() => sql`ALTER TABLE marcas ADD COLUMN IF NOT EXISTS categoria TEXT`)
+      .then(() => sql`ALTER TABLE ingresos ADD COLUMN IF NOT EXISTS subcategoria TEXT`)
+      .then(() => sql`ALTER TABLE gastos ADD COLUMN IF NOT EXISTS subcategoria TEXT`)
       .then(() => sql`ALTER TABLE documentos ADD COLUMN IF NOT EXISTS categoria TEXT`)
       .then(() => undefined);
   }
