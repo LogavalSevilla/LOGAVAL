@@ -15,7 +15,7 @@ type Documento = {
 };
 
 function genId(): string {
-  return "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  return Math.random().toString(36).slice(2, 8).padEnd(6, "0");
 }
 
 function slugify(text: string): string {
