@@ -192,11 +192,16 @@ tr.sel td{background:var(--soft)}
     <div class="panel-h">
       <h2>Beneficio por operación (subcategoría)</h2>
       <div class="tools">
+        <select id="opsScope" aria-label="Ámbito de la comparativa">
+          <option value="all">Todos los ejercicios</option>
+          <option value="active">Operaciones con facturas en el periodo (importe completo)</option>
+          <option value="period">Solo facturas del periodo</option>
+        </select>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="opsNone"> Mostrar facturas sin subcategoría</label>
         <button class="btn ghost small" id="btnOpsCsv" type="button">Descargar CSV</button>
       </div>
     </div>
-    <p class="note">Une los ingresos y los gastos que comparten subcategoría. Usa el año y el periodo de arriba. Beneficio = ingresos − gastos, sin IVA.</p>
+    <p class="note">Une los ingresos y los gastos que comparten subcategoría, aunque sean de ejercicios distintos. Beneficio = ingresos − gastos, sin IVA.</p>
     <div class="tablewrap"><table id="opsTbl"></table></div>
   </section>
 
@@ -353,27 +358,31 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return a.localeCompare(b,"es")});
   }
   function opsData(){
-    var m={},none={sub:"(Sin subcategoría)",inc:0,exp:0,ni:0,ne:0,none:true};
-    function slot(r){var k=subKey(r.subcategoria);if(!k)return none;return m[k]||(m[k]={sub:subClean(r.subcategoria),inc:0,exp:0,ni:0,ne:0})}
-    state.ingresos.filter(inPeriod).forEach(function(r){var o=slot(r);o.inc+=nz(r.base);o.ni++});
-    state.gastos.filter(inPeriod).forEach(function(r){var o=slot(r);o.exp+=nz(r.base);o.ne++});
+    var scope=$("opsScope").value,m={},none={sub:"(Sin subcategoría)",inc:0,exp:0,ni:0,ne:0,none:true,ys:{}},act={};
+    function slot(r){var k=subKey(r.subcategoria);if(!k)return none;return m[k]||(m[k]={sub:subClean(r.subcategoria),inc:0,exp:0,ni:0,ne:0,ys:{}})}
+    function take(r){return scope==="period"?inPeriod(r):true}
+    if(scope==="active")state.ingresos.concat(state.gastos).filter(inPeriod).forEach(function(r){act[subKey(r.subcategoria)]=1});
+    function keep(r){var k=subKey(r.subcategoria);return scope==="active"?!!act[k]:take(r)}
+    function yr(o,r){if(r.fecha)o.ys[r.fecha.slice(0,4)]=1}
+    state.ingresos.filter(keep).forEach(function(r){var o=slot(r);o.inc+=nz(r.base);o.ni++;yr(o,r)});
+    state.gastos.filter(keep).forEach(function(r){var o=slot(r);o.exp+=nz(r.base);o.ne++;yr(o,r)});
     var rows=Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return(b.inc-b.exp)-(a.inc-a.exp)});
     if($("opsNone").checked&&(none.ni||none.ne))rows.push(none);
     return rows;
   }
   function renderOps(){
     var rows=opsData(),ti=0,te=0;
-    var head='<thead><tr><th>Operación / subcategoría</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Beneficio / pérdida</th><th class="num">Margen</th><th class="num">Facturas (ing. / gast.)</th></tr></thead>';
-    if(!rows.length){$("opsTbl").innerHTML=head+'<tbody><tr><td colspan="6" class="empty">Aún no hay facturas con subcategoría en este periodo.</td></tr></tbody>';return}
+    var head='<thead><tr><th>Operación / subcategoría</th><th>Ejercicios</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Beneficio / pérdida</th><th class="num">Margen</th><th class="num">Facturas (ing. / gast.)</th></tr></thead>';
+    if(!rows.length){$("opsTbl").innerHTML=head+'<tbody><tr><td colspan="7" class="empty">Aún no hay facturas con subcategoría.</td></tr></tbody>';return}
     var body=rows.map(function(o){
       ti+=o.inc;te+=o.exp;var b=o.inc-o.exp,mg=o.inc?b/o.inc*100:null;
-      return '<tr><td>'+esc(o.sub)+'</td><td class="num">'+eur.format(o.inc)+'</td><td class="num">'+eur.format(o.exp)+'</td>'+
+      var ys=Object.keys(o.ys).sort();return '<tr><td>'+esc(o.sub)+'</td><td>'+(ys.length>1?ys[0]+' – '+ys[ys.length-1]:ys[0]||"")+'</td><td class="num">'+eur.format(o.inc)+'</td><td class="num">'+eur.format(o.exp)+'</td>'+
         '<td class="num'+(b<0?' neg':'')+'"><strong>'+eur.format(b)+'</strong></td>'+
         '<td class="num'+(b<0?' neg':'')+'">'+(mg==null?'—':mg.toFixed(1).replace(".",",")+' %')+'</td>'+
         '<td class="num">'+o.ni+' / '+o.ne+'</td></tr>';
     }).join("");
     var tb=ti-te;
-    $("opsTbl").innerHTML=head+'<tbody>'+body+'</tbody><tfoot><tr><td><strong>Total</strong></td><td class="num"><strong>'+eur.format(ti)+'</strong></td><td class="num"><strong>'+eur.format(te)+'</strong></td><td class="num'+(tb<0?' neg':'')+'"><strong>'+eur.format(tb)+'</strong></td><td class="num'+(tb<0?' neg':'')+'"><strong>'+(ti?(tb/ti*100).toFixed(1).replace(".",",")+' %':'—')+'</strong></td><td></td></tr></tfoot>';
+    $("opsTbl").innerHTML=head+'<tbody>'+body+'</tbody><tfoot><tr><td><strong>Total</strong></td><td></td><td class="num"><strong>'+eur.format(ti)+'</strong></td><td class="num"><strong>'+eur.format(te)+'</strong></td><td class="num'+(tb<0?' neg':'')+'"><strong>'+eur.format(tb)+'</strong></td><td class="num'+(tb<0?' neg':'')+'"><strong>'+(ti?(tb/ti*100).toFixed(1).replace(".",",")+' %':'—')+'</strong></td><td></td></tr></tfoot>';
   }
   function groupSub(arr){
     var tot={},lab={},mine={};
@@ -539,10 +548,10 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("lstOut").onclick=function(){state.list="out";state.sub="all";state.confirmId=null;state.sel={};state.bulkConfirm=false;syncList();renderTable()};
   $("q").oninput=renderTable;
   $("subTabs").addEventListener("click",function(e){var b=e.target.closest("button[data-sub]");if(!b)return;state.sub=b.dataset.sub;state.sel={};state.bulkConfirm=false;renderTable()});
-  $("opsNone").onchange=renderOps;
+  $("opsNone").onchange=renderOps;$("opsScope").onchange=renderOps;
   $("btnOpsCsv").onclick=function(){
     var rows=opsData();
-    var csv=["subcategoria;ingresos;gastos;beneficio;margen_pct;facturas_ingresos;facturas_gastos"].concat(rows.map(function(o){var b=o.inc-o.exp;function f(n){return String(Math.round(n*100)/100).replace(".",",")}return['"'+o.sub.replace(/"/g,'""')+'"',f(o.inc),f(o.exp),f(b),o.inc?f(b/o.inc*100):"",o.ni,o.ne].join(";")})).join("\n");
+    var csv=["subcategoria;ejercicios;ingresos;gastos;beneficio;margen_pct;facturas_ingresos;facturas_gastos"].concat(rows.map(function(o){var b=o.inc-o.exp;function f(n){return String(Math.round(n*100)/100).replace(".",",")}var ys=Object.keys(o.ys).sort();return['"'+o.sub.replace(/"/g,'""')+'"',ys.join("-"),f(o.inc),f(o.exp),f(b),o.inc?f(b/o.inc*100):"",o.ni,o.ne].join(";")})).join("\n");
     try{var blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download="operaciones-"+$("fYear").value+".csv";document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u)}catch(e){}
   };
   $("gIn").onchange=render;$("gOut").onchange=render;
