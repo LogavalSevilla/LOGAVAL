@@ -2,12 +2,13 @@ import { neon } from "@neondatabase/serverless";
 
 export const sql = neon(process.env.DATABASE_URL!);
 
-export type Collection = "ingresos" | "gastos" | "reglas" | "documentos";
+export type Collection = "ingresos" | "gastos" | "reglas" | "documentos" | "presupuestos";
 export const COLLECTIONS: Collection[] = [
   "ingresos",
   "gastos",
   "reglas",
   "documentos",
+  "presupuestos",
 ];
 
 export function isCollection(x: string): x is Collection {
@@ -50,6 +51,12 @@ export function ensureSchema(): Promise<void> {
         size DOUBLE PRECISION,
         fecha TEXT
       )`,
+      sql`CREATE TABLE IF NOT EXISTS presupuestos (
+        id TEXT PRIMARY KEY,
+        anio TEXT,
+        linea TEXT,
+        importe DOUBLE PRECISION
+      )`,
       sql`CREATE TABLE IF NOT EXISTS marcas (
         nombre TEXT PRIMARY KEY,
         logo_url TEXT,
@@ -59,6 +66,8 @@ export function ensureSchema(): Promise<void> {
       .then(() => sql`ALTER TABLE marcas ADD COLUMN IF NOT EXISTS categoria TEXT`)
       .then(() => sql`ALTER TABLE ingresos ADD COLUMN IF NOT EXISTS subcategoria TEXT`)
       .then(() => sql`ALTER TABLE gastos ADD COLUMN IF NOT EXISTS subcategoria TEXT`)
+      .then(() => sql`ALTER TABLE ingresos ADD COLUMN IF NOT EXISTS negocio TEXT`)
+      .then(() => sql`ALTER TABLE gastos ADD COLUMN IF NOT EXISTS negocio TEXT`)
       .then(() => sql`ALTER TABLE documentos ADD COLUMN IF NOT EXISTS categoria TEXT`)
       .then(() => undefined);
   }

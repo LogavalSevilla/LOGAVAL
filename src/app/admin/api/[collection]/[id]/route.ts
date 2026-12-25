@@ -20,12 +20,14 @@ export async function PUT(
     const base = Number(body.base) || 0;
     const iva = Number(body.iva) || 0;
     const subcategoria = String(body.subcategoria ?? "");
+    const negocio = body.negocio === "TTF" ? "TTF" : "LOGAVAL";
     await sql`
-      INSERT INTO ingresos (id, num, fecha, fabricante, base, iva, subcategoria)
-      VALUES (${id}, ${num}, ${fecha}, ${fabricante}, ${base}, ${iva}, ${subcategoria})
+      INSERT INTO ingresos (id, num, fecha, fabricante, base, iva, subcategoria, negocio)
+      VALUES (${id}, ${num}, ${fecha}, ${fabricante}, ${base}, ${iva}, ${subcategoria}, ${negocio})
       ON CONFLICT (id) DO UPDATE SET
         num = EXCLUDED.num, fecha = EXCLUDED.fecha, fabricante = EXCLUDED.fabricante,
-        base = EXCLUDED.base, iva = EXCLUDED.iva, subcategoria = EXCLUDED.subcategoria
+        base = EXCLUDED.base, iva = EXCLUDED.iva, subcategoria = EXCLUDED.subcategoria,
+        negocio = EXCLUDED.negocio
     `;
   } else if (collection === "gastos") {
     const num = String(body.num ?? "");
@@ -35,13 +37,24 @@ export async function PUT(
     const base = Number(body.base) || 0;
     const iva = Number(body.iva) || 0;
     const subcategoria = String(body.subcategoria ?? "");
+    const negocio = body.negocio === "TTF" ? "TTF" : "LOGAVAL";
     await sql`
-      INSERT INTO gastos (id, num, fecha, empresa, categoria, base, iva, subcategoria)
-      VALUES (${id}, ${num}, ${fecha}, ${empresa}, ${categoria}, ${base}, ${iva}, ${subcategoria})
+      INSERT INTO gastos (id, num, fecha, empresa, categoria, base, iva, subcategoria, negocio)
+      VALUES (${id}, ${num}, ${fecha}, ${empresa}, ${categoria}, ${base}, ${iva}, ${subcategoria}, ${negocio})
       ON CONFLICT (id) DO UPDATE SET
         num = EXCLUDED.num, fecha = EXCLUDED.fecha, empresa = EXCLUDED.empresa,
         categoria = EXCLUDED.categoria, base = EXCLUDED.base, iva = EXCLUDED.iva,
-        subcategoria = EXCLUDED.subcategoria
+        subcategoria = EXCLUDED.subcategoria, negocio = EXCLUDED.negocio
+    `;
+  } else if (collection === "presupuestos") {
+    const anio = String(body.anio ?? "");
+    const linea = String(body.linea ?? "");
+    const importe = Number(body.importe) || 0;
+    await sql`
+      INSERT INTO presupuestos (id, anio, linea, importe)
+      VALUES (${id}, ${anio}, ${linea}, ${importe})
+      ON CONFLICT (id) DO UPDATE SET
+        anio = EXCLUDED.anio, linea = EXCLUDED.linea, importe = EXCLUDED.importe
     `;
   } else if (collection === "documentos") {
     const existing = await sql`SELECT marca, nombre, url, size, fecha, categoria FROM documentos WHERE id = ${id}`;
@@ -89,6 +102,8 @@ export async function DELETE(
     await sql`DELETE FROM ingresos WHERE id = ${id}`;
   } else if (collection === "gastos") {
     await sql`DELETE FROM gastos WHERE id = ${id}`;
+  } else if (collection === "presupuestos") {
+    await sql`DELETE FROM presupuestos WHERE id = ${id}`;
   } else if (collection === "documentos") {
     const rows = await sql`SELECT url FROM documentos WHERE id = ${id}`;
     const url = rows[0]?.url as string | undefined;

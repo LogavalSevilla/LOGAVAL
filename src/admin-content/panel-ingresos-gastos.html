@@ -34,6 +34,11 @@ select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid 
 .kpi.main{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .kpi.main .l,.kpi.main .n{color:inherit;opacity:.8}
 .neg{color:var(--bad)}
+.sh{font-family:var(--display);font-size:14px;margin:16px 0 8px;font-weight:600}
+.sh:first-child{margin-top:0}
+tr.tot td{background:var(--soft)}
+tr.hl td{background:var(--soft);border-top:2px solid var(--line)}
+tr.sub td{color:var(--muted)}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .col{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -123,6 +128,41 @@ tr.sel td{background:var(--soft)}
 
   <section class="kpis" id="kpis" aria-label="Resumen"></section>
 
+  <div class="tabs2" id="anTabs" role="group" aria-label="Análisis" style="flex-wrap:wrap">
+    <button type="button" data-an="sum" aria-pressed="true">Resumen por negocio</button>
+    <button type="button" data-an="bud" aria-pressed="false">Presupuesto anual</button>
+    <button type="button" data-an="ops" aria-pressed="false">Beneficio por operación</button>
+  </div>
+  <section class="panel" id="anSum">
+    <p class="note" style="margin:0 0 10px">Importes sin IVA, del año y periodo elegidos arriba. Coste de ventas: Mercadería, Legalización Doc. y Courier internacional. El resto de gastos son operativos.</p>
+    <div id="sumBox"></div>
+  </section>
+  <section class="panel" id="anBud" hidden>
+    <div class="panel-h">
+      <h2>Presupuesto <span id="budYear"></span> · real frente a previsto</h2>
+      <div class="tools"><button class="btn ghost small" id="btnBudFill" type="button">Rellenar desde el año anterior</button></div>
+    </div>
+    <p class="note" style="margin:0 0 10px">Escribe el presupuesto anual de cada línea. Si miras un trimestre o un mes, se compara con la parte proporcional (1/12 por mes).</p>
+    <div id="budBox"></div>
+  </section>
+  <section class="panel" id="opsPanel" hidden>
+    <div class="panel-h">
+      <h2>Beneficio por operación</h2>
+      <div class="tools">
+        <select id="opsScope" aria-label="Ámbito de la comparativa">
+          <option value="all">Todos los ejercicios</option>
+          <option value="active">Operaciones con facturas en el periodo (importe completo)</option>
+          <option value="period">Solo facturas del periodo</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="opsNone"> Mostrar facturas sin subcategoría</label>
+        <button class="btn ghost small" id="btnOpsCsv" type="button">Descargar CSV</button>
+      </div>
+    </div>
+    <p class="note">Une los ingresos y los gastos que comparten subcategoría, aunque sean de ejercicios distintos. Beneficio = ingresos − gastos, sin IVA. Pulsa una fila para ver y editar sus facturas.</p>
+    <div id="opsBox"></div>
+  </section>
+
+
   <div class="grid">
     <div class="col">
       <section class="panel">
@@ -154,6 +194,7 @@ tr.sel td{background:var(--soft)}
         <label id="lblCat" hidden>Categoría
           <select id="fCat"></select>
         </label>
+        <label>Negocio<select id="fNeg"><option value="LOGAVAL">LOGAVAL</option><option value="TTF">The Tile Finder</option></select></label>
         <label>Subcategoría <span class="note" style="display:inline">(opcional)</span><input id="fSub" list="subList" placeholder="Ej. Viaje Dubai Dic 2026"></label>
         <datalist id="subList"></datalist>
         <div class="row2">
@@ -186,23 +227,6 @@ tr.sel td{background:var(--soft)}
     </div>
     <p class="note">Corrige lo que haga falta. Las filas marcadas como duplicadas vienen sin seleccionar.</p>
     <div class="tablewrap"><table id="revTbl"></table></div>
-  </section>
-
-  <section class="panel" id="opsPanel">
-    <div class="panel-h">
-      <h2>Beneficio por operación</h2>
-      <div class="tools">
-        <select id="opsScope" aria-label="Ámbito de la comparativa">
-          <option value="all">Todos los ejercicios</option>
-          <option value="active">Operaciones con facturas en el periodo (importe completo)</option>
-          <option value="period">Solo facturas del periodo</option>
-        </select>
-        <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="opsNone"> Mostrar facturas sin subcategoría</label>
-        <button class="btn ghost small" id="btnOpsCsv" type="button">Descargar CSV</button>
-      </div>
-    </div>
-    <p class="note">Une los ingresos y los gastos que comparten subcategoría, aunque sean de ejercicios distintos. Beneficio = ingresos − gastos, sin IVA. Pulsa una fila para ver y editar sus facturas.</p>
-    <div id="opsBox"></div>
   </section>
 
   <section class="panel">
@@ -239,10 +263,12 @@ tr.sel td{background:var(--soft)}
 
 <script>
 (function(){
-  var CATS=["Amazon","Comisiones","Comisiones bancarias","Coche","Gestoría","Informática","Legalización Doc.","Mensajería","Mercadería","Nómina","Oficina","Avión","Gasolina","Hotel","Renting Coche","Seguros","Telefonía","Ttes. Terrestre","Viajes"].sort(function(a,b){return a.localeCompare(b,"es")}).concat(["Otros"]);
+  var CATS=["Amazon","Comisiones","Comisiones bancarias","Coche","Courier internacional","Gestoría","Informática","Legalización Doc.","Mensajería","Mercadería","Nómina","Oficina","Avión","Gasolina","Hotel","Renting Coche","Seguros","Telefonía","Ttes. Terrestre","Viajes"].sort(function(a,b){return a.localeCompare(b,"es")}).concat(["Otros"]);
+  var COSTE_VENTAS=["Mercadería","Legalización Doc.","Courier internacional"];
+  var FUENTES=[["vm","Venta de material · LOGAVAL"],["ttf","Venta · The Tile Finder"],["com","Comisiones · LOGAVAL"]];
   var MONTHS=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   var SEED_INGRESOS=[{"base":97.06,"fabricante":"WOW","fecha":"2026-07-06","iva":0,"num":"C26_012","id":"00w6ks949vk92686pn74"},{"base":12.71,"fabricante":"Aquassent","fecha":"2026-10-08","iva":2.67,"num":"C26_018","id":"21f38r6y8j4s8xuhqa42"},{"base":699.42,"fabricante":"Alumacer","fecha":"2026-01-08","iva":146.88,"num":"C26_001","id":"3uzaneyiujaf8h8rf44c"},{"base":22237.57,"fabricante":"PERLE OTELC İLİK LİMİTED ŞİRKET İ","fecha":"2026-02-03","iva":0,"num":"E26_003","id":"5le0ld9pictlpqm3thuw"},{"base":2447.41,"fabricante":"Embeplast","fecha":"2026-09-30","iva":513.96,"num":"C26_017","id":"733m3sytk3zzoyi33qe8"},{"base":842.4,"fabricante":"Margarita Jorreto Cansino","fecha":"2026-07-07","iva":176.9,"num":"E26_007","id":"8267q885gpxlyj9dyhim"},{"base":2112.6,"fabricante":"Alumacer","fecha":"2026-03-31","iva":443.65,"num":"C26_009","id":"8mkbls1joaf4yby2jxzh"},{"base":908.64,"fabricante":"Alumacer","fecha":"2026-06-30","iva":190.81,"num":"C26_011","id":"95cnh14ju92anxbyqgdg"},{"base":6175.56,"fabricante":"ALMANTHOOR ALJADEED FOR DECOR WLL","fecha":"2026-08-25","iva":0,"num":"E26_010","id":"9pj90ra54eojddk2kfl3"},{"base":243.79,"fabricante":"Mainzu","fecha":"2026-01-08","iva":0,"num":"C26_002","id":"bftsfayfz1yqdiosk8s4"},{"base":0,"fabricante":"WOW","fecha":"2026-08-07","iva":0,"num":"C26_014","id":"bxtwtw95ohxcqbe41qq4"},{"base":153.72,"fabricante":"WOW","fecha":"2026-03-09","iva":0,"num":"C26_007","id":"hx8c2mc1cj7c1gaz6xwd"},{"base":408.07,"fabricante":"Pidilite Puma UAE","fecha":"2026-09-30","iva":0,"num":"C26_016","id":"i05btta3w04ft3l7cl5k"},{"base":255,"fabricante":"AL ANDALOSEYA FOR CONTRACTINGS & IMPORTING","fecha":"2026-09-17","iva":0,"num":"E26_012","id":"iafu0biy2o8ko3qkww28"},{"base":1965,"fabricante":"PORCELAIN BOUTIQUE","fecha":"2026-07-27","iva":0,"num":"E26_008","id":"ijd0r82oxvlvdjra1xgj"},{"base":3059.74,"fabricante":"Alexandra Cantacuzene","fecha":"2026-08-24","iva":642.55,"num":"E26_009","id":"l3r8stq1agami27flkt2"},{"base":1129.62,"fabricante":"ALMANTHOOR ALJADEED FOR DECOR WLL","fecha":"2026-01-13","iva":0,"num":"E26_001","id":"lw0ghew15oj5ymq2gw34"},{"base":818.7,"fabricante":"Pidilite Puma UAE","fecha":"2026-07-20","iva":0,"num":"C26_013","id":"ly9znbm0quwf1re3rbn7"},{"base":6369,"fabricante":"SENSI TRADING LLC","fecha":"2026-01-30","iva":0,"num":"E26_002","id":"lzmi9ced3acgpl7u0ikh"},{"base":340.56,"fabricante":"Grupo Puma","fecha":"2026-02-02","iva":71.52,"num":"C26_005","id":"na6ijvljepgjq1pnk7sb"},{"base":675.94,"fabricante":"Azuvi","fecha":"2026-01-13","iva":0,"num":"C26_004","id":"nhgtsp6ehhfopsvpmbkm"},{"base":3542.86,"fabricante":"Embeplast","fecha":"2026-03-31","iva":744,"num":"C26_008","id":"q4g5qboo18tjerea8wi8"},{"base":399.42,"fabricante":"WOW","fecha":"2026-02-06","iva":0,"num":"C26_006","id":"qxfkmi3k3vpnzy61reqa"},{"base":363,"fabricante":"Margarita Jorreto Cansino","fecha":"2026-06-16","iva":76.23,"num":"E26_006","id":"si76fz50woa3lglp9xmc"},{"base":2059.2,"fabricante":"Margarita Jorreto Cansino","fecha":"2026-06-09","iva":432.43,"num":"E26_005","id":"vs9qwu0vb6uiptvvcf4m"},{"base":2292.94,"fabricante":"Embeplast","fecha":"2026-01-13","iva":481.52,"num":"C26_003","id":"wgqglf2zcv73ixg7svyv"},{"base":66.04,"fabricante":"MANUFACTURA INDUSTRIAL AZULEJERA, S.L.","fecha":"2026-09-07","iva":0,"num":"C26_015","id":"wqzm57uwf6zkqiwzoghe"},{"base":0,"fabricante":"WOW","fecha":"2026-04-07","iva":0,"num":"C26_010","id":"wu8fb4slpr543vbf47sx"},{"base":301.65,"fabricante":"MARIA MELISA MUÑOZ ESTEVEZ","fecha":"2026-09-17","iva":0,"num":"E26_011","id":"zsaxhevav1s5nevr31fx"}],SEED_GASTOS=[{"base":83,"categoria":"Mensajería","empresa":"Kerlife","fecha":"2026-06-30","iva":17.43,"num":"1/260145","id":"0q6te12o5k9ii4nkfnxc"},{"base":2278,"categoria":"Mercadería","empresa":"Kerlife","fecha":"2026-08-25","iva":478.38,"num":"1/260190","id":"0s8hy6aizl8md1rwxx5t"},{"base":19.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-09-14","iva":4.1,"num":"202787162206","id":"13e4p1b8k1tqgi507u86"},{"base":37.71,"categoria":"Mensajería","empresa":"SHIPPING WORLDWIDE SERVICES, S.L","fecha":"2026-01-31","iva":0,"num":"2026/15575571-FA","id":"13n03muikeyaeljrehqv"},{"base":408,"categoria":"Viajes","empresa":"Agencia Trade","fecha":"2026-10-10","iva":85.68,"num":"20262118C0001302","id":"15hlh017yn38x1504ghz"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-01-07","iva":1.73,"num":"792074162118","id":"1te4ktbpgrfokmlfestx"},{"base":139,"categoria":"Avión","empresa":"Kiwi.com","fecha":"2026-08-05","iva":0,"num":"2026-54907486","id":"1v8zkqsyypdqxy9yphfo"},{"base":7.08,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-02-27","iva":1.49,"num":"ES26FC01243930","id":"1wve1q34z1avdbxbwv2u"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-06-30","iva":0,"num":"Nómina 2026-06","id":"1x7eecz298726ce5r48y"},{"base":19.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-05-14","iva":4.1,"num":"202786408986","id":"2491ab97yxj0l0ivt36k"},{"base":19.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-14","iva":4.1,"num":"202786828773","id":"29d9b38283v5nrqc3jtq"},{"base":54.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-04-14","iva":11.45,"num":"202786144809","id":"2bkwjfspbu5sj6yx80wq"},{"base":775.94,"categoria":"Mercadería","empresa":"Cerámica Mayor","fecha":"2026-07-10","iva":162.95,"num":"23 - 2606710","id":"2gvomipykx616xhyaswo"},{"base":2900,"categoria":"Informática","empresa":"Laser Focus S.L.U","fecha":"2026-09-16","iva":0,"num":"F261456","id":"2rj0kd1cu8yv2gv9dtcr"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-01-31","iva":0,"num":"Nómina 2026-01","id":"2z21litz5aek3q21dlsc"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-05-01","iva":89.24,"num":"2620202956","id":"31lfyvoqgvhn7h8icvoq"},{"base":41.32,"categoria":"Gasolina","empresa":"Combustibles Guzmán SL","fecha":"2026-10-15","iva":8.68,"num":"265028615","id":"53y4xc1a1jog6zwsd042"},{"base":1,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-09-07","iva":0.21,"num":"202787122159","id":"543i2e82j9107hnvl2nc"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-05-31","iva":0,"num":"Nómina 2026-05","id":"59er812fu7fuvdd0zz00"},{"base":85,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-05","iva":17.85,"num":"202786775519","id":"5t3i59y7onkrt6ip2ip6"},{"base":19.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-06-14","iva":4.1,"num":"202786645185","id":"641bhr5wa1d09pqlee2g"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-09-05","iva":0,"num":"HMZI8ALY-0006","id":"6840kouyu0r3x1mtr7at"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-07-01","iva":89.24,"num":"2620316530","id":"6chi5mbc5svdi73c5avv"},{"base":180,"categoria":"Mensajería","empresa":"Kerlife","fecha":"2026-05-12","iva":37.8,"num":"1/260115","id":"6l1mh214s63nn5qmg8d0"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-09-07","iva":1.73,"num":"686187399551","id":"6wbpgsufoyt747xomklu"},{"base":20,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-08","iva":4.2,"num":"202786787727","id":"78fakn6zckkwh5k00l5l"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-07-17","iva":4.69,"num":"LM4VAHJ0001777","id":"7b549vzi0i7m11ocupnh"},{"base":-4.1,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-03-09","iva":-0.86,"num":"ES26RC00033341","id":"7ubfp1onbv1yanpybymv"},{"base":563.04,"categoria":"Mensajería","empresa":"SHIPPING WORLDWIDE SERVICES, S.L","fecha":"2026-08-31","iva":118.24,"num":"2026/15577312-FA","id":"8845q8ldk76nwcuptxkd"},{"base":41.32,"categoria":"Gasolina","empresa":"Combustibles Guzmán SL","fecha":"2026-07-03","iva":8.68,"num":"265017104","id":"9gftjyzj950ni2z0bift"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-04-17","iva":4.69,"num":"LM4VAEJ0005720","id":"9grg45lugrwh7vf1a212"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-06-17","iva":4.69,"num":"LM4VAGJ0001758","id":"9s0ay6k4abbx1j4ns6q6"},{"base":19.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-08-14","iva":4.1,"num":"202787000232","id":"9s7mmdi53ar53lhlol3v"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-04-04","iva":4.69,"num":"LM4VADJ0007679","id":"a3nwr33vwau93j55y9hu"},{"base":19.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-01-14","iva":4.1,"num":"202785265868","id":"a9cndmw27f3wtxcmqq4v"},{"base":650,"categoria":"Gestoría","empresa":"LAURA CARRASCO ORTIZ","fecha":"2026-01-07","iva":136.5,"num":"FC2600042","id":"axpnvmkqhr81r0p89rjh"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-08-01","iva":89.24,"num":"2620372448","id":"by5lqlskjyv3nhfsnru3"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-03-31","iva":0,"num":"Nómina 2026-03","id":"c3vh7h81eetri3l9c7b2"},{"base":2612.02,"categoria":"Mercadería","empresa":"Mainzu","fecha":"2026-08-25","iva":548.52,"num":"26A07384","id":"c7au3e34wp8ehtrlukpi"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-08-31","iva":0,"num":"Nómina 2026-08","id":"cqpeqj1yda4deysq5rfy"},{"base":53.82,"categoria":"Hotel","empresa":"Hotel Plana Onda","fecha":"2026-05-24","iva":5.38,"num":"135692","id":"d9bou0ozxx18mdni9pqv"},{"base":0.7,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-02-05","iva":0.15,"num":"202785467205","id":"dinhzuw4ohhe8h5yn4a8"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-06-07","iva":1.73,"num":"1-13767147536","id":"drn4un2y4tq8smcb2v7n"},{"base":420.27,"categoria":"Mensajería","empresa":"SHIPPING WORLDWIDE SERVICES, S.L","fecha":"2025-12-31","iva":0,"num":"2026/15575331-FA","id":"e08wwe9nf28jdb5gipzz"},{"base":51,"categoria":"Legalización Doc.","empresa":"Cámara de Comercio","fecha":"2026-10-05","iva":0,"num":"F3154-26CM","id":"e39hdo7f220ccg8m8kfd"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-06-04","iva":4.69,"num":"LM4VAFJ0007905","id":"e4vkyitmhjr1pvy0qka2"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-03-07","iva":1.73,"num":"832102800479","id":"eblmx2ca2l2dni9kaz25"},{"base":292.96,"categoria":"Mercadería","empresa":"ITEM International, s.a.","fecha":"2026-09-10","iva":61.52,"num":"26042795","id":"eoukivssovhscpcms4gl"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-09-17","iva":4.69,"num":"LM4VAJJ0001584","id":"eqoclh41gq06pyzf1q1p"},{"base":41.32,"categoria":"Gasolina","empresa":"Q8 Energy Red SLU","fecha":"2026-09-02","iva":8.68,"num":"27696","id":"eteulkbomnjzv5j6d9zw"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-10-01","iva":89.24,"num":"2620486077","id":"f0vy4atqbzuyto59yo4u"},{"base":25,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-09","iva":5.25,"num":"202786793266","id":"f2xj539g9hnh3e8f2afe"},{"base":0.7,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-03-05","iva":0.15,"num":"202785760548","id":"fq5d30iq7r7bd8k2s7w0"},{"base":94.49,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-02-14","iva":19.84,"num":"202785565099","id":"g1itnob8xz6kg95ed11f"},{"base":1965.37,"categoria":"Mensajería","empresa":"Kerlife","fecha":"2026-07-24","iva":412.73,"num":"1/260167","id":"g4nojxhom3rsc5os45sk"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-07-31","iva":0,"num":"Nómina 2026-07","id":"g5s0g02ttmzs0s8an8et"},{"base":15,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-08","iva":3.15,"num":"202786787728","id":"g5xn92wtaztuo7wfaazx"},{"base":51,"categoria":"Legalización Doc.","empresa":"Cámara de Comercio","fecha":"2026-10-01","iva":0,"num":"F3088-26CM","id":"gbg2bri2m9vp07fdfd5m"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-07-05","iva":0,"num":"HMZI8ALY-0004","id":"gf1046bbp62radjf8r95"},{"base":41.32,"categoria":"Gasolina","empresa":"Plenergy Grupo","fecha":"2026-02-05","iva":8.68,"num":"26026000034","id":"h3fl2oibd1y1ux49inlo"},{"base":15,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-08","iva":3.15,"num":"202786787728","id":"hcqs1gyy03qt210jxz8m"},{"base":-7,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-10-14","iva":-1.47,"num":"202787305792","id":"hi1l3mzz9om33rbltm3s"},{"base":4.86,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-02-23","iva":1.02,"num":"ES26FC01140648","id":"hx4h5cimo7s1zd2tl83m"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-01-01","iva":89.24,"num":"2520616533","id":"i19ty0g57gif3ejk3is8"},{"base":250.89,"categoria":"Hotel","empresa":"Hotel Plana Onda","fecha":"2026-02-24","iva":25.09,"num":"134370","id":"i2t7ty5bcm1700pdfag5"},{"base":0.7,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-04-05","iva":0.15,"num":"202786051129","id":"i87y3kauei866bpu5vsd"},{"base":28.5,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-03-14","iva":5.99,"num":"202785856358","id":"ifat22bs2sb7bz0qhnfg"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-06-05","iva":0,"num":"HMZI8ALY-0003","id":"igtnvdpdgr85fuoicg6l"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-03-01","iva":89.24,"num":"2620091643","id":"ilxgt35xdgp2ouxeiguz"},{"base":16,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-10-07","iva":3.36,"num":"202787272324","id":"j462q2ruv9cbxgka3wmt"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-08-05","iva":0,"num":"HMZI8ALY0005","id":"jicyvv9rv0180sidwzvm"},{"base":8.49,"categoria":"Informática","empresa":"Google Cloud EMEA Limited","fecha":"2026-08-31","iva":0,"num":"5664518596","id":"jnt7b8152g78g729xs28"},{"base":166.53,"categoria":"Mercadería","empresa":"WOW","fecha":"2026-09-17","iva":34.97,"num":"4987","id":"jwv9td89ru6i4ua17fy3"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-04-07","iva":1.73,"num":"650116829162","id":"k1yx5f2jyw0cx8ao89gm"},{"base":152.66,"categoria":"Avión","empresa":"Trip.com","fecha":"2026-09-15","iva":14.34,"num":"1598741905025536","id":"kkqxnkasgsahxltqhwq3"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2025-12-17","iva":4.69,"num":"LM4VAAJ0001747","id":"kvux41d2g2wrweoxzr5c"},{"base":188.31,"categoria":"Mensajería","empresa":"Kerlife","fecha":"2026-08-17","iva":39.55,"num":"1/260188","id":"kwk6acjaql8xqii0d3l4"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-07-07","iva":1.73,"num":"730158223422","id":"l5b9hjl1hvhbhcbiu59p"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-09-01","iva":89.24,"num":"2620429144","id":"l6ewi9vjut8bsvfynl1n"},{"base":60,"categoria":"Otros","empresa":"LUIS JAVIER LOPEZ GARRUDO","fecha":"2026-03-24","iva":12.6,"num":"E26_004","id":"l7vt9ovma3ehvatt9mtk"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-04-30","iva":0,"num":"Nómina 2026-04","id":"l948lksz7g2yv3c1mz4g"},{"base":2388.95,"categoria":"Nómina","empresa":"LÓPEZ GARRUDO, CARLOS","fecha":"2026-02-28","iva":0,"num":"Nómina 2026-02","id":"l9f98qylnwp0nbhp3i3g"},{"base":75,"categoria":"Ttes. Terrestre","empresa":"Sevicas","fecha":"2026-01-15","iva":15.75,"num":"72","id":"lic4h9wiuvg0vpydlwqk"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-03-04","iva":4.69,"num":"LM4VACJ0005024","id":"lupiz1l4aa74x93zkigm"},{"base":50,"categoria":"Legalización Doc.","empresa":"Cámara de Comercio","fecha":"2026-02-23","iva":0,"num":"F0521-26CM","id":"m80zuvpm9clm69csn9j0"},{"base":7.72,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2025-12-04","iva":1.62,"num":"ES25FC06278211","id":"maf2eewq6iy6437elsl3"},{"base":14009.64,"categoria":"Mercadería","empresa":"104","fecha":"2026-02-03","iva":2942.02,"num":"1/260020","id":"meg0ms9dku8o3pxdclt2"},{"base":75,"categoria":"Ttes. Terrestre","empresa":"Ttes. Ibáñez","fecha":"2026-07-31","iva":15.75,"num":"261278","id":"msin4tlw9n53ptwzcwcn"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-10-07","iva":1.73,"num":"724201663014","id":"mtiztz2oad4crc4chs71"},{"base":41.32,"categoria":"Gasolina","empresa":"Combustibles Guzmán SL","fecha":"2026-07-29","iva":8.68,"num":"265019885","id":"myvdakl7vukd3geizuji"},{"base":65.46,"categoria":"Gasolina","empresa":"Plenergy Grupo","fecha":"2026-05-25","iva":6.55,"num":"170D2600005694","id":"n729ckl7kevh8ndexd15"},{"base":4.1,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-03-04","iva":0.86,"num":"ES26FC01340335","id":"n8410n3t8gzpozmf60ll"},{"base":20,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-07-08","iva":4.2,"num":"202786787727","id":"nnhth5sznzm7feysh7m0"},{"base":41.32,"categoria":"Gasolina","empresa":"Combustibles Guzmán SL","fecha":"2026-08-12","iva":8.68,"num":"265021335","id":"nq85i9w0pl8zcwex75a4"},{"base":60.48,"categoria":"Informática","empresa":"Shopify International Limited","fecha":"2026-07-30","iva":0,"num":"566010566","id":"o48ztaitm3inrr8nvxtw"},{"base":6.3,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-02-04","iva":1.32,"num":"ES26FC00736027","id":"o8srdlp1zgj0v14sni26"},{"base":41.32,"categoria":"Gasolina","empresa":"Combustibles Guzmán SL","fecha":"2026-03-09","iva":8.68,"num":"265005939","id":"oq51c7rzo5smrlk05ci4"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-02-01","iva":89.24,"num":"2620036826","id":"oqo62yd1mb5qliyi60cb"},{"base":4.1,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-03-03","iva":0.86,"num":"ES26FC01327134","id":"oran246cgyeq7yq23god"},{"base":0.7,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-05-05","iva":0.15,"num":"202786328193","id":"ovseimfuakm6kbueoqg0"},{"base":720,"categoria":"Gestoría","empresa":"LA NUBE DE OORT SOCIEDAD LIMITADA","fecha":"2026-07-06","iva":151.2,"num":"FC20260050","id":"oxfdpqy7lv22hhhbanti"},{"base":45.45,"categoria":"Oficina","empresa":"Amazon EU S.à r.l., Sucursal en España","fecha":"2026-06-24","iva":9.54,"num":"ES6147OKRAEUS","id":"oyb7xwrrling5n0eh5fj"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-02-07","iva":1.73,"num":"798088361257","id":"p10mhy5qscmmtpr0kz0s"},{"base":54.55,"categoria":"Gasolina","empresa":"Plenergy Grupo","fecha":"2026-04-14","iva":5.46,"num":"154D2600004848","id":"p1aqe7d828qjkr30n9fp"},{"base":42.57,"categoria":"Informática","empresa":"Shopify International Limited","fecha":"2026-08-29","iva":0,"num":"580944954","id":"p4up4gs0dcgbksih8fih"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-05-05","iva":0,"num":"HMZI8ALY-0002","id":"ppc92htcmoi0vr8qmzdn"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.","fecha":"2026-09-04","iva":4.69,"num":"LM4VAIJ0001592","id":"pqaf9cfq337engktgfct"},{"base":341,"categoria":"Ttes. Terrestre","empresa":"Sevicas","fecha":"2026-06-15","iva":71.61,"num":"950","id":"q7id7pfu8i6guhts5q39"},{"base":1445,"categoria":"Informática","empresa":"Abstract Concept, SLU","fecha":"2026-02-23","iva":303.45,"num":"26-206","id":"q843xksjbv02txe0v7dy"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-08-07","iva":1.73,"num":"778172929096","id":"qdu091eo23ttgpqks429"},{"base":1747.44,"categoria":"Mercadería","empresa":"AZUVI CERAMICS S.L.U","fecha":"2026-02-03","iva":366.96,"num":"6126000650","id":"qqxtjvf03p50iuqtodqn"},{"base":5,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-04-07","iva":1.05,"num":"ES26FC02092649","id":"r4j7vkkvvwb9v06dlwoq"},{"base":22.36,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-09-30","iva":4.7,"num":"ES26FC05839154","id":"rk6c63izqkj1ky9d3w54"},{"base":8.26,"categoria":"Informática","empresa":"Apple","fecha":"2026-05-07","iva":1.73,"num":"812130409948","id":"rvmohj25rv6snyvqgo6b"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-04-01","iva":89.24,"num":"2620146648","id":"s18u8jo6m21dtwqgypnw"},{"base":123.49,"categoria":"Mensajería","empresa":"SHIPPING WORLDWIDE SERVICES, S.L","fecha":"2026-02-28","iva":0,"num":"2026/15575803-FA","id":"slwqmagfu4buuniu3co7"},{"base":8,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-07-30","iva":1.68,"num":"ES26FC04664110","id":"soe25qla444eqk2j7t38"},{"base":16,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-10-05","iva":3.36,"num":"202787266617","id":"sqx5ar4ziry7hej5y0ic"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-10-05","iva":0,"num":"HMZI8ALY 0007","id":"ssf9bkw6cewdln6dq8z5"},{"base":905.58,"categoria":"Mercadería","empresa":"WOW","fecha":"2026-08-21","iva":190.17,"num":"4546","id":"thizonh8pihb4vl3y0q8"},{"base":0.7,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-01-05","iva":0.15,"num":"202785169923","id":"u5go8roj5j12ouavue05"},{"base":650,"categoria":"Gestoría","empresa":"LAURA CARRASCO ORTIZ","fecha":"2026-04-01","iva":136.5,"num":"FC26000170","id":"uadvsl1khf3ry7gn4bfd"},{"base":18,"categoria":"Informática","empresa":"Anthropic, PBC","fecha":"2026-04-05","iva":0,"num":"HMZI8ALY-0001","id":"ubkzix8j30uehic6gqds"},{"base":1896.74,"categoria":"Mercadería","empresa":"Cerámica Mayor","fecha":"2026-06-05","iva":398.32,"num":"23-2605297","id":"uljhsl50r5pm9p12vymx"},{"base":74.16,"categoria":"Gasolina","empresa":"Gasolinera Las Nieves","fecha":"2026-05-21","iva":7.42,"num":"6161","id":"um68g5n0xpwbdai07k6p"},{"base":29,"categoria":"Informática","empresa":"Shopify International Limited","fecha":"2026-03-15","iva":0,"num":"502033444","id":"uwcak3m321g29tsv6q7d"},{"base":70.99,"categoria":"Avión","empresa":"Ryanair","fecha":"2026-08-06","iva":0,"num":"1534543-2026/IE","id":"v0q7ej5088959zbsu8av"},{"base":6.17,"categoria":"Mensajería","empresa":"AUCTANE S.L.U","fecha":"2026-03-04","iva":1.3,"num":"ES26FC01361364","id":"ve4y8zyvtmn1nyy3fc70"},{"base":3,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-09-07","iva":0.63,"num":"202787122160","id":"w34lm4n7296kbdf6ggz4"},{"base":424.94,"categoria":"Renting Coche","empresa":"Arval Service Lease, SAU","fecha":"2026-06-01","iva":89.24,"num":"2620258558","id":"w4dkv7kz228vafk5cox2"},{"base":3.3,"categoria":"Informática","empresa":"Apple","fecha":"2026-01-16","iva":0.69,"num":"688078199135","id":"x7gsn5tb0fxl0ippjyuk"},{"base":3023.44,"categoria":"Comisiones","empresa":"Octogone Qatar","fecha":"2026-01-13","iva":0,"num":"113","id":"xy9dioclc21hwz1ekmrh"},{"base":3,"categoria":"Informática","empresa":"IONOS Cloud S.L.U.","fecha":"2026-10-07","iva":0.63,"num":"202787272325","id":"y6l8tcoiuegb2tpo0jnk"},{"base":42.5,"categoria":"Informática","empresa":"Shopify International Limited","fecha":"2026-09-28","iva":0,"num":"596342209","id":"yea2rme4yrrqfws91nuq"},{"base":135.97,"categoria":"Avión","empresa":"Ryanair","fecha":"2026-02-11","iva":13.6,"num":"14718-2026/ESF","id":"yzko0ezjfze19uytoto9"},{"base":117.11,"categoria":"Hotel","empresa":"Hotel Plana Onda","fecha":"2026-09-28","iva":11.71,"num":"138257","id":"z9g8zc7ru0d5lwa15rhx"},{"base":41.32,"categoria":"Gasolina","empresa":"Plenergy Grupo","fecha":"2026-07-15","iva":8.68,"num":"333D2600015792","id":"zbbkl403sqa2vmyuzfhl"},{"base":22.31,"categoria":"Telefonía","empresa":"Telefónica Móviles España, S.A.U.","fecha":"2026-02-04","iva":4.69,"num":"LM4VABJ0005574","id":"zjhhwvj3dvk1fuw0x9rt"},{"base":57.27,"categoria":"Hotel","empresa":"Hotel Plana Onda","fecha":"2026-05-25","iva":5.73,"num":"135698","id":"zkz21tuh0p8r0253jxzp"},{"base":2045,"categoria":"Comisiones","empresa":"Elie A. Hamra","fecha":"2026-01-15","iva":0,"num":"23-25","id":"zvzgn5xpsz3huzv05e7u"}],SEED_REGLAS=[{"id":"kerlife-1-26","empresa":"Kerlife","prefijo":"1/26","tipo":"out"}];
-var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:null,confirmId:null,sel:{},bulkConfirm:false,sub:"all",editKind:null,reglas:SEED_REGLAS,sortBy:"fecha",sortDir:"desc",opsOpen:{}};
+var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:null,confirmId:null,sel:{},bulkConfirm:false,sub:"all",editKind:null,reglas:SEED_REGLAS,sortBy:"fecha",sortDir:"desc",opsOpen:{},presup:[],an:"sum",budOpen:{}};
   var LS="logaval-panel-v1";
   var API_BASE="/admin/api/";
   function genId(){return "r"+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
@@ -266,6 +292,10 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function fdate(s){var p=(s||"").split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:s}
   function subOf(num){var c=String(num||"").trim().charAt(0).toUpperCase();return c==="C"||c==="E"?c:"?"}
   function subLabel(num){var c=subOf(num);return c==="C"?"Comisiones":c==="E"?"Venta de material":"Sin clasificar"}
+  function negOf(r){return r&&r.negocio==="TTF"?"TTF":"LOGAVAL"}
+  function negName(n){return n==="TTF"?"The Tile Finder":"LOGAVAL"}
+  function fuenteOf(r){if(negOf(r)==="TTF")return"ttf";var c=subOf(r.num);return c==="C"?"com":c==="E"?"vm":"otro"}
+  function isCoste(r){return COSTE_VENTAS.indexOf(r.categoria||"Otros")>=0}
   function nz(v){v=parseFloat(v);return isFinite(v)?v:0}
 
   /* ---------- almacenamiento ---------- */
@@ -275,7 +305,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function toRec(r,from,to){
     var rec={num:r.num,fecha:r.fecha,base:nz(r.base),iva:nz(r.iva)},w=whoOf(r,from);
     if(to==="in")rec.fabricante=w;else{rec.empresa=w;rec.categoria=r.categoria||"Otros"}
-    rec.subcategoria=r.subcategoria||"";
+    rec.subcategoria=r.subcategoria||"";rec.negocio=r.negocio||"LOGAVAL";
     return rec;
   }
   function matchRule(num,who){
@@ -347,7 +377,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     renderChart();
     renderBars("byMaker",group(inc,$("gIn").value),"var(--in)","Aún no hay ingresos en este periodo.");
     renderBars("byCat",group(exp,$("gOut").value),"var(--out)","Aún no hay gastos en este periodo.");
-    renderOps();renderTable();renderRules();
+    renderSum();renderBud();renderOps();renderTable();renderRules();
     $("storeNote").textContent="Los datos se guardan en la nube y se comparten entre todos tus dispositivos.";
   }
   function subKey(v){return String(v||"").trim().replace(/\s+/g," ").toLowerCase()}
@@ -357,6 +387,129 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     state.ingresos.concat(state.gastos).forEach(function(r){var k=subKey(r.subcategoria);if(k&&!m[k])m[k]=subClean(r.subcategoria)});
     return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return a.localeCompare(b,"es")});
   }
+  /* ---------- resumen por negocio ---------- */
+  function realCalc(filter){
+    var inc={vm:0,ttf:0,com:0,otro:0},cv={LOGAVAL:0,TTF:0},op={LOGAVAL:0,TTF:0},opCat={LOGAVAL:{},TTF:{}};
+    state.ingresos.filter(filter).forEach(function(r){inc[fuenteOf(r)]+=nz(r.base)});
+    state.gastos.filter(filter).forEach(function(r){
+      var n=negOf(r),c=r.categoria||"Otros";
+      if(isCoste(r))cv[n]+=nz(r.base);else{op[n]+=nz(r.base);opCat[n][c]=(opCat[n][c]||0)+nz(r.base)}
+    });
+    return{inc:inc,cv:cv,op:op,opCat:opCat};
+  }
+  function pct(a,b){return b?(a/b*100).toFixed(1).replace(".",",")+" %":"—"}
+  function card(title,big,rows,cls){
+    return '<div class="kpi"><div class="l">'+esc(title)+'</div><div class="v'+(cls||"")+'">'+big+'</div>'+rows.map(function(r){return'<div class="n">'+r+'</div>'}).join("")+'</div>';
+  }
+  function renderSum(){
+    var R=realCalc(inPeriod),inc=R.inc;
+    var vmB=inc.vm-R.cv.LOGAVAL,ttfB=inc.ttf-R.cv.TTF,comB=inc.com;
+    var resL=inc.vm+inc.com+inc.otro-R.cv.LOGAVAL-R.op.LOGAVAL,resT=inc.ttf-R.cv.TTF-R.op.TTF;
+    function top3(n){var m=R.opCat[n];return Object.keys(m).sort(function(a,b){return m[b]-m[a]}).slice(0,3).map(function(c){return esc(c)+' '+eur0.format(m[c])})}
+    var h='<h3 class="sh">Facturación y margen por fuente de ingresos</h3><div class="kpis">'+
+      card("Venta de material · LOGAVAL",eur.format(inc.vm),["Coste de ventas "+eur.format(R.cv.LOGAVAL),'Margen bruto <strong class="'+(vmB<0?'neg':'')+'">'+eur.format(vmB)+'</strong> ('+pct(vmB,inc.vm)+')'])+
+      card("Venta · The Tile Finder",eur.format(inc.ttf),["Coste de ventas "+eur.format(R.cv.TTF),'Margen bruto <strong class="'+(ttfB<0?'neg':'')+'">'+eur.format(ttfB)+'</strong> ('+pct(ttfB,inc.ttf)+')'])+
+      card("Comisiones · LOGAVAL",eur.format(inc.com),["Sin coste de ventas","Margen bruto 100 %"])+
+      '</div>'+(inc.otro?'<p class="note">Hay '+eur.format(inc.otro)+' de ingresos sin clasificar (número que no empieza por C ni E); se suman al resultado de LOGAVAL.</p>':'')+
+      '<h3 class="sh">Gastos operativos del día a día</h3><div class="kpis">'+
+      card("LOGAVAL",eur.format(R.op.LOGAVAL),top3("LOGAVAL"))+
+      card("The Tile Finder",eur.format(R.op.TTF),top3("TTF"))+
+      card("Total operativos",eur.format(R.op.LOGAVAL+R.op.TTF),["Margen bruto total "+eur.format(vmB+ttfB+comB+inc.otro)])+
+      '</div><h3 class="sh">Resultado por negocio</h3><div class="kpis">'+
+      card("LOGAVAL",eur.format(resL),["Margen bruto − gastos operativos"],resL<0?" neg":"")+
+      card("The Tile Finder",eur.format(resT),["Margen bruto − gastos operativos"],resT<0?" neg":"")+
+      '<div class="kpi main"><div class="l">Resultado total</div><div class="v">'+eur.format(resL+resT)+'</div><div class="n">Facturación '+eur.format(inc.vm+inc.ttf+inc.com+inc.otro)+'</div></div></div>';
+    $("sumBox").innerHTML=h;
+  }
+  /* ---------- presupuesto ---------- */
+  function budId(y,key){return y+"~"+key}
+  function budOf(y,key){var d=state.presup.filter(function(x){return x.id===budId(y,key)})[0];return d?nz(d.importe):0}
+  function budLines(R){
+    var cats=CATS.filter(function(c){return COSTE_VENTAS.indexOf(c)<0});
+    if(R)["LOGAVAL","TTF"].forEach(function(n){Object.keys(R.opCat[n]).forEach(function(c){if(cats.indexOf(c)<0&&COSTE_VENTAS.indexOf(c)<0)cats.push(c)})});
+    return{cats:cats};
+  }
+  function realLine(R,key){
+    var a=key.split(":");
+    if(a[0]==="in")return R.inc[a[1]];
+    if(a[0]==="cv")return R.cv[a[1]];
+    return R.opCat[a[1]][a.slice(2).join(":")]||0;
+  }
+  function renderBud(){
+    var y=$("fYear").value,per=$("fPeriod").value,fac=periodMonths(per).length/12;
+    $("budYear").textContent=y;
+    var R=realCalc(inPeriod),cats=budLines(R).cats;
+    function B(key){return budOf(y,key)}
+    function cell(key,isIn){
+      var ann=B(key),bp=ann*fac,re=realLine(R,key),dv=re-bp,bad=isIn?dv<0:dv>0;
+      return{ann:ann,bp:bp,re:re,dv:dv,bad:bad&&bp>0};
+    }
+    function rowHtml(label,key,isIn,sub){
+      var c=cell(key,isIn);
+      return '<tr class="'+(sub?'sub':'')+'"><td style="padding-left:'+(sub?24:8)+'px">'+esc(label)+'</td>'+
+        '<td class="num"><input type="number" step="1" data-bud="'+esc(key)+'" value="'+(c.ann||"")+'" placeholder="0" style="width:110px;text-align:right"></td>'+
+        '<td class="num">'+eur0.format(c.bp)+'</td><td class="num">'+eur0.format(c.re)+'</td>'+
+        '<td class="num'+(c.bad?' neg':'')+'">'+(c.dv>0?'+':'')+eur0.format(c.dv)+'</td><td class="num">'+(c.bp?Math.round(c.re/c.bp*100)+' %':'—')+'</td></tr>';
+    }
+    function totRow(label,ann,bp,re,isIn,cls,toggle,open){
+      var dv=re-bp,bad=(isIn?dv<0:dv>0)&&bp>0;
+      return '<tr class="'+(cls||'tot')+'"'+(toggle?' data-budtoggle="'+toggle+'" style="cursor:pointer"':'')+'><td><strong>'+(toggle?(open?'▾ ':'▸ '):'')+esc(label)+'</strong></td><td class="num"><strong>'+eur0.format(ann)+'</strong></td><td class="num"><strong>'+eur0.format(bp)+'</strong></td><td class="num"><strong>'+eur0.format(re)+'</strong></td><td class="num'+(bad?' neg':'')+'"><strong>'+(dv>0?'+':'')+eur0.format(dv)+'</strong></td><td class="num"><strong>'+(bp?Math.round(re/bp*100)+' %':'—')+'</strong></td></tr>';
+    }
+    var head='<thead><tr><th>Línea</th><th class="num">Presupuesto anual</th><th class="num">Presupuesto periodo</th><th class="num">Real periodo</th><th class="num">Desviación</th><th class="num">% ejecutado</th></tr></thead>';
+    var body='',sIn=[0,0,0],sCv=[0,0,0],sOp={LOGAVAL:[0,0,0],TTF:[0,0,0]};
+    FUENTES.forEach(function(f){var c=cell("in:"+f[0],true);body+=rowHtml(f[1],"in:"+f[0],true);sIn[0]+=c.ann;sIn[1]+=c.bp;sIn[2]+=c.re});
+    body+=totRow("Total ingresos",sIn[0],sIn[1],sIn[2],true);
+    ["LOGAVAL","TTF"].forEach(function(n){var c=cell("cv:"+n,false);body+=rowHtml("Coste de ventas · "+negName(n),"cv:"+n,false);sCv[0]+=c.ann;sCv[1]+=c.bp;sCv[2]+=c.re});
+    body+=totRow("Total coste de ventas",sCv[0],sCv[1],sCv[2],false);
+    var mg=[sIn[0]-sCv[0],sIn[1]-sCv[1],sIn[2]-sCv[2]];
+    body+=totRow("Margen bruto",mg[0],mg[1],mg[2],true,"tot hl");
+    ["LOGAVAL","TTF"].forEach(function(n){
+      var open=!!state.budOpen[n],det="";
+      cats.forEach(function(c){var key="op:"+n+":"+c,cl=cell(key,false);sOp[n][0]+=cl.ann;sOp[n][1]+=cl.bp;sOp[n][2]+=cl.re;if(open)det+=rowHtml(c,key,false,true)});
+      body+=totRow("Gastos operativos · "+negName(n),sOp[n][0],sOp[n][1],sOp[n][2],false,"tot",n,open)+det;
+    });
+    var to=[sOp.LOGAVAL[0]+sOp.TTF[0],sOp.LOGAVAL[1]+sOp.TTF[1],sOp.LOGAVAL[2]+sOp.TTF[2]];
+    body+=totRow("Total gastos operativos",to[0],to[1],to[2],false);
+    body+=totRow("Resultado",mg[0]-to[0],mg[1]-to[1],mg[2]-to[2],true,"tot hl");
+    $("budBox").innerHTML='<div class="tablewrap"><table>'+head+'<tbody>'+body+'</tbody></table></div>';
+  }
+  function saveBud(key,val){
+    var y=$("fYear").value,id=budId(y,key),rec={anio:y,linea:key,importe:nz(val)};
+    return apiUpsert("presupuestos",id,rec).then(function(){
+      var ex=state.presup.filter(function(x){return x.id===id})[0];
+      if(ex)ex.importe=rec.importe;else state.presup.push(Object.assign({id:id},rec));
+    });
+  }
+  $("budBox").addEventListener("change",function(e){
+    var el=e.target.closest("input[data-bud]");if(!el)return;
+    saveBud(el.dataset.bud,el.value).then(renderBud).catch(function(err){msg("No se pudo guardar el presupuesto: "+((err&&err.message)||"error"),true)});
+  });
+  $("budBox").addEventListener("click",function(e){
+    var tr=e.target.closest("tr[data-budtoggle]");if(!tr||e.target.closest("input"))return;
+    var n=tr.dataset.budtoggle;state.budOpen[n]=!state.budOpen[n];renderBud();
+  });
+  $("btnBudFill").onclick=function(){
+    var y=$("fYear").value,py=String(parseInt(y,10)-1);
+    var v=window.prompt("Se rellenará el presupuesto "+y+" con lo real de "+py+" (sin IVA). ¿Aumento o descuento en %? (0 = igual; puedes poner -5)","0");
+    if(v===null)return;var f=1+nz(String(v).replace(",","."))/100;
+    var R=realCalc(function(r){return(r.fecha||"").slice(0,4)===py}),tasks=[];
+    FUENTES.forEach(function(x){tasks.push(["in:"+x[0],R.inc[x[0]]])});
+    ["LOGAVAL","TTF"].forEach(function(n){
+      tasks.push(["cv:"+n,R.cv[n]]);
+      budLines(R).cats.forEach(function(c){tasks.push(["op:"+n+":"+c,R.opCat[n][c]||0])});
+    });
+    $("btnBudFill").disabled=true;
+    tasks.reduce(function(ch,t){return ch.then(function(){return saveBud(t[0],Math.round(t[1]*f))})},Promise.resolve())
+      .then(function(){$("btnBudFill").disabled=false;renderBud();msg("Presupuesto "+y+" rellenado desde "+py+".")})
+      .catch(function(){$("btnBudFill").disabled=false;msg("No se pudo rellenar todo el presupuesto.",true)});
+  };
+  $("anTabs").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-an]");if(!b)return;
+    state.an=b.dataset.an;
+    Array.prototype.forEach.call($("anTabs").querySelectorAll("button"),function(x){x.setAttribute("aria-pressed",x.dataset.an===state.an)});
+    $("anSum").hidden=state.an!=="sum";$("anBud").hidden=state.an!=="bud";$("opsPanel").hidden=state.an!=="ops";
+  });
+
   function opsData(){
     var scope=$("opsScope").value,m={},none={key:"__none",sub:"(Sin subcategoría)",inc:0,exp:0,ni:0,ne:0,ys:{},items:[]},act={};
     function slot(r){var k=subKey(r.subcategoria);if(!k)return none;return m[k]||(m[k]={key:k,sub:subClean(r.subcategoria),inc:0,exp:0,ni:0,ne:0,ys:{},items:[]})}
@@ -465,23 +618,23 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     var head='<thead><tr><th class="c1"><input type="checkbox" id="selAll" aria-label="Seleccionar todas"></th><th>Nº factura</th>'+
       '<th data-sort="fecha" style="cursor:pointer">Fecha'+sortArrow("fecha")+'</th>'+
       '<th data-sort="empresa" style="cursor:pointer">Empresa'+sortArrow("empresa")+'</th>'+
-      '<th>'+(isIn?'Tipo':'Categoría')+'</th><th>Subcategoría</th>'+
+      '<th>'+(isIn?'Tipo':'Categoría')+'</th><th>Subcategoría</th><th>Negocio</th>'+
       '<th class="num">Base</th><th class="num">IVA</th>'+
       '<th class="num" data-sort="total" style="cursor:pointer">Total'+sortArrow("total")+'</th><th></th></tr></thead>';
     if(!rows.length){
-      $("tbl").innerHTML=head+'<tbody><tr><td colspan="10" class="empty">'+(isIn?'No hay ingresos':'No hay gastos')+' en este periodo. Añade el primero con el formulario.</td></tr></tbody>';afterTable([]);return;
+      $("tbl").innerHTML=head+'<tbody><tr><td colspan="11" class="empty">'+(isIn?'No hay ingresos':'No hay gastos')+' en este periodo. Añade el primero con el formulario.</td></tr></tbody>';afterTable([]);return;
     }
     var tot=0;
     var body=rows.map(function(r){
       var t=nz(r.base)+nz(r.iva);tot+=t;
       var conf=state.confirmId===r.id;
       return '<tr class="'+(state.sel[r.id]?'sel':'')+'"><td class="c1"><input type="checkbox" data-act="pick" data-id="'+esc(r.id)+'"'+(state.sel[r.id]?' checked':'')+' aria-label="Seleccionar factura '+esc(r.num)+'"></td><td>'+esc(r.num)+'</td><td>'+fdate(r.fecha)+'</td><td>'+esc(isIn?r.fabricante:r.empresa)+'</td>'+
-        '<td><span class="pill">'+esc(isIn?subLabel(r.num):r.categoria)+'</span></td><td>'+esc(r.subcategoria||"")+'</td>'+
+        '<td><span class="pill">'+esc(isIn?subLabel(r.num):r.categoria)+'</span></td><td>'+esc(r.subcategoria||"")+'</td><td>'+(negOf(r)==="TTF"?"Tile Finder":"LOGAVAL")+'</td>'+
         '<td class="num">'+eur.format(nz(r.base))+'</td><td class="num">'+eur.format(nz(r.iva))+'</td><td class="num">'+eur.format(t)+'</td>'+
         '<td class="acts"><button class="btn ghost small" data-act="edit" data-id="'+esc(r.id)+'">Editar</button> '+
         '<button class="btn small danger" data-act="del" data-id="'+esc(r.id)+'">'+(conf?'¿Borrar?':'Borrar')+'</button></td></tr>';
     }).join("");
-    $("tbl").innerHTML=head+'<tbody>'+body+'</tbody><tfoot><tr><td colspan="'+6+'"><strong>Total</strong></td><td class="num"><strong>'+eur.format(sum(rows,"base"))+'</strong></td><td class="num"><strong>'+eur.format(sum(rows,"iva"))+'</strong></td><td class="num"><strong>'+eur.format(tot)+'</strong></td><td></td></tr></tfoot>';
+    $("tbl").innerHTML=head+'<tbody>'+body+'</tbody><tfoot><tr><td colspan="'+7+'"><strong>Total</strong></td><td class="num"><strong>'+eur.format(sum(rows,"base"))+'</strong></td><td class="num"><strong>'+eur.format(sum(rows,"iva"))+'</strong></td><td class="num"><strong>'+eur.format(tot)+'</strong></td><td></td></tr></tfoot>';
     afterTable(rows);
   }
   function topCats(rows,isIn){
@@ -514,7 +667,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     b.hidden=n===0;if(!n){state.bulkConfirm=false;return}
     b.innerHTML='<span>'+n+' seleccionada'+(n>1?'s':'')+'</span>'+
       (state.bulkConfirm?'<button class="btn danger" data-bulk="go" type="button">Sí, eliminar '+n+'</button><button class="btn ghost" data-bulk="no" type="button">No</button>'
-        :'<input id="bulkSub" list="subList" placeholder="Subcategoría…" style="max-width:190px"><button class="btn ghost" data-bulk="sub" type="button">Asignar subcategoría</button><button class="btn ghost" data-bulk="move" type="button">Pasar a '+(state.list==="in"?"gastos":"ingresos")+'</button><button class="btn danger" data-bulk="ask" type="button">Eliminar seleccionadas</button><button class="btn ghost" data-bulk="clear" type="button">Quitar selección</button>');
+        :'<input id="bulkSub" list="subList" placeholder="Subcategoría…" style="max-width:190px"><button class="btn ghost" data-bulk="sub" type="button">Asignar subcategoría</button><select id="bulkNeg" style="max-width:150px"><option value="LOGAVAL">LOGAVAL</option><option value="TTF">The Tile Finder</option></select><button class="btn ghost" data-bulk="neg" type="button">Asignar negocio</button><button class="btn ghost" data-bulk="move" type="button">Pasar a '+(state.list==="in"?"gastos":"ingresos")+'</button><button class="btn danger" data-bulk="ask" type="button">Eliminar seleccionadas</button><button class="btn ghost" data-bulk="clear" type="button">Quitar selección</button>');
   }
 
   /* ---------- formulario ---------- */
@@ -546,7 +699,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     if(!state.editId){var rk=matchRule(num,who);if(rk&&rk!==k){k=rk;note=" Regla automática: guardada como "+(k==="in"?"ingreso":"gasto")+"."}}
     var rec={num:num,fecha:$("fDate").value,base:nz($("fBase").value),iva:nz($("fIva").value)};
     if(k==="in")rec.fabricante=who;else{rec.empresa=who;rec.categoria=$("fCat").value}
-    rec.subcategoria=$("fSub").value.trim();
+    rec.subcategoria=$("fSub").value.trim();rec.negocio=$("fNeg").value;
     var dup=(k==="in"?state.ingresos:state.gastos).some(function(r){return r.num===rec.num&&r.id!==state.editId&&whoOf(r,k)===who});
     if(dup){msg("Ya existe una factura con ese número para esa empresa.",true);return}
     var wasEdit=!!state.editId,editId=state.editId,from=state.editKind,moving=wasEdit&&from&&from!==k;
@@ -562,7 +715,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     state.editId=null;state.kind=k;setKind(k);state.editId=r.id;state.editKind=k;
     $("fNum").value=r.num||"";$("fDate").value=r.fecha||"";$("fWho").value=(k==="in"?r.fabricante:r.empresa)||"";
     if(k==="out")$("fCat").value=r.categoria||"Otros";
-    $("fSub").value=r.subcategoria||"";
+    $("fSub").value=r.subcategoria||"";$("fNeg").value=negOf(r);
     $("fBase").value=r.base;$("fIva").value=r.iva;
     $("btnCancel").hidden=false;setKind(k);msg("Editando factura "+r.num+". Cambia entre Ingreso y Gasto arriba para moverla.");
     $("form").scrollIntoView({behavior:"smooth",block:"center"});
@@ -605,7 +758,16 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("bulk").addEventListener("click",function(e){
     var b=e.target.closest("button[data-bulk]");if(!b)return;
     var a=b.dataset.bulk,k=state.list;
-    if(a==="sub"){
+    if(a==="neg"){
+      var nv=$("bulkNeg").value,nids=selIds(),nrows=k==="in"?state.ingresos:state.gastos,nn=0;b.disabled=true;
+      nids.reduce(function(ch,id){return ch.then(function(){
+        var r=nrows.filter(function(x){return x.id===id})[0];if(!r)return;
+        var rec=Object.assign({},r);delete rec.id;rec.negocio=nv;
+        return save(k,rec,id).then(function(){nn++})})},Promise.resolve())
+        .then(function(){msg(nn+" factura"+(nn>1?"s":"")+" asignada"+(nn>1?"s":"")+" a "+negName(nv)+".");render()})
+        .catch(function(){msg("No se pudieron actualizar todas.",true);render()});
+    }
+    else if(a==="sub"){
       var sv=($("bulkSub").value||"").trim(),sids=selIds(),srows=k==="in"?state.ingresos:state.gastos,sn=0;b.disabled=true;
       sids.reduce(function(ch,id){return ch.then(function(){
         var r=srows.filter(function(x){return x.id===id})[0];if(!r)return;
@@ -900,9 +1062,10 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     });
   }
   function loadAll(){
+    var pp=apiList("presupuestos").then(function(rows){state.presup=rows},function(){});
     return Promise.all(["ingresos","gastos","reglas"].map(function(name){
       return apiList(name).then(function(rows){state[name]=rows});
-    })).then(seedRemoteIfEmpty).then(function(){lsSave();render();setKind(state.kind)}).catch(function(err){
+    }).concat([pp])).then(seedRemoteIfEmpty).then(function(){lsSave();render();setKind(state.kind)}).catch(function(err){
       lsLoad();render();
       if(err&&/sesion|session/i.test(err.message||""))msg(err.message,true);
     });
