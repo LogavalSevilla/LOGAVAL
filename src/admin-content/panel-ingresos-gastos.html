@@ -237,6 +237,7 @@ tr.sel td{background:var(--soft)}
       </div>
       <div class="tools">
         <input id="q" type="search" placeholder="Buscar nº, empresa, categoría…" aria-label="Buscar">
+        <button class="btn ghost small" id="btnNames" type="button" title="Quita siglas societarias y pone la primera letra de cada palabra en mayúscula">Normalizar nombres</button>
         <button class="btn ghost small" id="btnCsv" type="button">Descargar CSV</button>
       </div>
     </div>
@@ -292,6 +293,30 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function fdate(s){var p=(s||"").split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:s}
   function subOf(num){var c=String(num||"").trim().charAt(0).toUpperCase();return c==="C"||c==="E"?c:"?"}
   function subLabel(num){var c=subOf(num);return c==="C"?"Comisiones":c==="E"?"Venta de material":"Sin clasificar"}
+  /* nombres de empresa: sin siglas societarias y con la primera letra de cada palabra en mayúscula */
+  var SUF=[
+    "sociedad limitada unipersonal","sociedad limitada laboral","sociedad limitada","sociedad anonima unipersonal","sociedad anonima","sociedad cooperativa","sociedad civil",
+    "s\\.? ?l\\.? ?u\\.?","s\\.? ?a\\.? ?u\\.?","s\\.? ?l\\.? ?l\\.?","s\\.? ?l\\.?","s\\.? ?a\\.?","s\\.? ?c\\.? ?p\\.?","s\\.? ?c\\.? ?l\\.?","s\\.? ?coop\\.?","c\\.? ?b\\.?",
+    "s\\.? ?a\\.? ?de ?c\\.? ?v\\.?","s\\.? ?r\\.? ?l\\.?","s\\.? ?p\\.? ?a\\.?","s\\.? ?a\\.? ?s\\.?","a\\.? ?g\\.?","g\\.? ?m\\.? ?b\\.? ?h\\.?","b\\.? ?v\\.?","n\\.? ?v\\.?","s\\.? ?a\\.? ?r\\.? ?l\\.?","s\\.? ?a ?r\\.? ?l\\.?",
+    "l\\.? ?l\\.? ?c\\.?","w\\.? ?l\\.? ?l\\.?","l\\.? ?t\\.? ?d\\.?","ltd","limited","inc\\.?","corp\\.?","co\\.?","p\\.? ?b\\.? ?c\\.?","f\\.? ?z\\.? ?c\\.? ?o?\\.?","f\\.? ?z\\.? ?e\\.?","l\\.? ?p\\.?","p\\.? ?l\\.? ?c\\.?",
+    "ltd\\.? ?sti\\.?","a\\.? ?s\\.?","limited sirket ?i?","sirketi","sucursal en espana","sucursal"
+  ];
+  var SUFRE=new RegExp("[\\s,.;()-]+("+SUF.join("|")+")[\\s,.;()-]*$","i");
+  var LOWW={de:1,del:1,la:1,las:1,los:1,el:1,y:1,e:1,en:1,da:1,do:1};
+  function cleanName(n){
+    var t=String(n==null?"":n).replace(/\s+/g," ").trim();if(!t)return t;
+    for(var i=0;i<4;i++){
+      var folded=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\u0307/g,"");
+      var m=folded.match(SUFRE);
+      if(!m||m.index<=0)break;
+      t=t.slice(0,m.index).trim().replace(/[\s,.;-]+$/,"");
+      if(!t)break;
+    }
+    return t.toLocaleLowerCase("es").replace(/\u0307/g,"").split(" ").map(function(w,i){
+      if(!w)return w;if(i>0&&LOWW[w])return w;
+      return w.charAt(0).toLocaleUpperCase("es")+w.slice(1);
+    }).join(" ");
+  }
   function negOf(r){return r&&r.negocio==="TTF"?"TTF":"LOGAVAL"}
   function negName(n){return n==="TTF"?"The Tile Finder":"LOGAVAL"}
   function fuenteOf(r){if(negOf(r)==="TTF")return"ttf";var c=subOf(r.num);return c==="C"?"com":c==="E"?"vm":"otro"}
@@ -503,6 +528,22 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
       .then(function(){$("btnBudFill").disabled=false;renderBud();msg("Presupuesto "+y+" rellenado desde "+py+".")})
       .catch(function(){$("btnBudFill").disabled=false;msg("No se pudo rellenar todo el presupuesto.",true)});
   };
+  $("btnNames").onclick=function(){
+    var jobs=[];
+    [["in","fabricante",state.ingresos],["out","empresa",state.gastos]].forEach(function(g){
+      g[2].forEach(function(r){var nn=cleanName(r[g[1]]);if(nn&&nn!==r[g[1]])jobs.push({k:g[0],f:g[1],r:r,to:nn})});
+    });
+    if(!jobs.length){msg("Todos los nombres de empresa ya están normalizados.");return}
+    var ex=jobs.slice(0,8).map(function(j){return"• "+j.r[j.f]+"  →  "+j.to}).join("\n");
+    if(!window.confirm("Se cambiarán "+jobs.length+" nombres de empresa. Por ejemplo:\n\n"+ex+(jobs.length>8?"\n…":"")+"\n\n¿Continuar?"))return;
+    var b=$("btnNames"),n=0;b.disabled=true;
+    jobs.reduce(function(ch,j){return ch.then(function(){
+      var rec=Object.assign({},j.r);delete rec.id;rec[j.f]=j.to;
+      return save(j.k,rec,j.r.id).then(function(){n++});
+    })},Promise.resolve())
+      .then(function(){b.disabled=false;msg(n+" nombres normalizados.");render()})
+      .catch(function(){b.disabled=false;msg("Se normalizaron "+n+" y falló alguno. Vuelve a pulsar el botón.",true);render()});
+  };
   $("anTabs").addEventListener("click",function(e){
     var b=e.target.closest("button[data-an]");if(!b)return;
     state.an=b.dataset.an;
@@ -695,7 +736,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("btnCancel").onclick=function(){resetForm();msg("")};
   $("form").addEventListener("submit",function(e){
     e.preventDefault();
-    var k=state.kind,num=$("fNum").value.trim(),who=$("fWho").value.trim(),note="";
+    var k=state.kind,num=$("fNum").value.trim(),who=cleanName($("fWho").value),note="";
     if(!state.editId){var rk=matchRule(num,who);if(rk&&rk!==k){k=rk;note=" Regla automática: guardada como "+(k==="in"?"ingreso":"gasto")+"."}}
     var rec={num:num,fecha:$("fDate").value,base:nz($("fBase").value),iva:nz($("fIva").value)};
     if(k==="in")rec.fabricante=who;else{rec.empresa=who;rec.categoria=$("fCat").value}
@@ -1001,7 +1042,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     $("btnImport").disabled=true;var n=0;
     rows.reduce(function(ch,r){return ch.then(function(){
       var rec={num:r.num.trim(),fecha:r.fecha,base:r.base,iva:r.iva};
-      if(r.tipo==="in")rec.fabricante=r.who.trim();else{rec.empresa=r.who.trim();rec.categoria=r.categoria}
+      if(r.tipo==="in")rec.fabricante=cleanName(r.who);else{rec.empresa=cleanName(r.who);rec.categoria=r.categoria}
       return save(r.tipo,rec).then(function(){n++});
     })},Promise.resolve()).then(function(){
       pending=pending.filter(function(r){return!r.sel});renderReview();render();impMsg(n+" factura(s) insertada(s).");
