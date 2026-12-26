@@ -230,6 +230,7 @@ dialog .x{position:absolute;top:10px;right:12px;border:0;background:transparent;
       </div>
       <div class="tools">
         <input id="q" type="search" placeholder="Buscar nº, empresa, categoría…" aria-label="Buscar">
+        <button class="btn ghost small" id="btnCourier" type="button" title="Pasa a Courier internacional los gastos de Mensajería que pertenecen a una operación de venta">Reclasificar courier</button>
         <button class="btn ghost small" id="btnNames" type="button" title="Quita siglas societarias y pone la primera letra de cada palabra en mayúscula">Normalizar nombres</button>
         <button class="btn ghost small" id="btnCsv" type="button">Descargar CSV</button>
       </div>
@@ -687,6 +688,16 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     applyNameJobs(jobs).then(function(n){b.disabled=false;msg(n+" nombres de empresa normalizados.");render()})
       .catch(function(e){b.disabled=false;msg("Se normalizaron "+(e.done||0)+" y falló alguno. Vuelve a pulsar el botón.",true);render()});
   };
+  $("btnCourier").onclick=function(){
+    var rows=state.gastos.filter(function(r){return r.categoria==="Mensajería"&&/^venta\b/i.test(subClean(r.subcategoria))});
+    if(!rows.length){msg("No hay gastos de Mensajería con subcategoría de venta que reclasificar.");return}
+    var ex=rows.slice(0,10).map(function(r){return"• "+r.num+" · "+(r.empresa||"")+" · "+subClean(r.subcategoria)+" · "+eur.format(nz(r.base))}).join("\n");
+    if(!window.confirm("Se pasarán "+rows.length+" gastos de «Mensajería» a «Courier internacional» (coste de ventas):\n\n"+ex+(rows.length>10?"\n…":"")+"\n\n¿Continuar?"))return;
+    var b=$("btnCourier"),n=0;b.disabled=true;
+    rows.reduce(function(ch,r){return ch.then(function(){var rec=Object.assign({},r);delete rec.id;rec.categoria="Courier internacional";return save("out",rec,r.id).then(function(){n++})})},Promise.resolve())
+      .then(function(){b.disabled=false;msg(n+" gastos reclasificados como Courier internacional.");render()})
+      .catch(function(){b.disabled=false;msg("Se reclasificaron "+n+" y falló alguno. Vuelve a pulsar el botón.",true);render()});
+  };
   var namesDone=false;
   function autoNames(){
     if(namesDone)return;namesDone=true;
@@ -867,7 +878,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     b.hidden=n===0;if(!n){state.bulkConfirm=false;return}
     b.innerHTML='<span>'+n+' seleccionada'+(n>1?'s':'')+'</span>'+
       (state.bulkConfirm?'<button class="btn danger" data-bulk="go" type="button">Sí, eliminar '+n+'</button><button class="btn ghost" data-bulk="no" type="button">No</button>'
-        :'<input id="bulkSub" list="subList" placeholder="Subcategoría…" style="max-width:190px"><button class="btn ghost" data-bulk="sub" type="button">Asignar subcategoría</button><select id="bulkNeg" style="max-width:150px"><option value="LOGAVAL">LOGAVAL</option><option value="TTF">The Tile Finder</option></select><button class="btn ghost" data-bulk="neg" type="button">Asignar negocio</button><button class="btn ghost" data-bulk="move" type="button">Pasar a '+(state.list==="in"?"gastos":"ingresos")+'</button><button class="btn danger" data-bulk="ask" type="button">Eliminar seleccionadas</button><button class="btn ghost" data-bulk="clear" type="button">Quitar selección</button>');
+        :'<input id="bulkSub" list="subList" placeholder="Subcategoría…" style="max-width:190px"><button class="btn ghost" data-bulk="sub" type="button">Asignar subcategoría</button>'+(state.list==="out"?'<select id="bulkCat" style="max-width:170px">'+CATS.map(function(c){return"<option>"+esc(c)+"</option>"}).join("")+'</select><button class="btn ghost" data-bulk="cat" type="button">Cambiar categoría</button>':"")+'<select id="bulkNeg" style="max-width:150px"><option value="LOGAVAL">LOGAVAL</option><option value="TTF">The Tile Finder</option></select><button class="btn ghost" data-bulk="neg" type="button">Asignar negocio</button><button class="btn ghost" data-bulk="move" type="button">Pasar a '+(state.list==="in"?"gastos":"ingresos")+'</button><button class="btn danger" data-bulk="ask" type="button">Eliminar seleccionadas</button><button class="btn ghost" data-bulk="clear" type="button">Quitar selección</button>');
   }
 
   /* ---------- formulario ---------- */
@@ -992,7 +1003,16 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("bulk").addEventListener("click",function(e){
     var b=e.target.closest("button[data-bulk]");if(!b)return;
     var a=b.dataset.bulk,k=state.list;
-    if(a==="neg"){
+    if(a==="cat"){
+      var cv2=$("bulkCat").value,cids=selIds(),cn=0;b.disabled=true;
+      cids.reduce(function(ch,id){return ch.then(function(){
+        var r=state.gastos.filter(function(x){return x.id===id})[0];if(!r)return;
+        var rec=Object.assign({},r);delete rec.id;rec.categoria=cv2;
+        return save("out",rec,id).then(function(){cn++})})},Promise.resolve())
+        .then(function(){msg(cn+" gasto"+(cn>1?"s":"")+" pasado"+(cn>1?"s":"")+" a «"+cv2+"».");render()})
+        .catch(function(){msg("No se pudieron cambiar todos.",true);render()});
+    }
+    else if(a==="neg"){
       var nv=$("bulkNeg").value,nids=selIds(),nrows=k==="in"?state.ingresos:state.gastos,nn=0;b.disabled=true;
       nids.reduce(function(ch,id){return ch.then(function(){
         var r=nrows.filter(function(x){return x.id===id})[0];if(!r)return;
