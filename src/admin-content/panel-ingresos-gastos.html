@@ -528,22 +528,33 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
       .then(function(){$("btnBudFill").disabled=false;renderBud();msg("Presupuesto "+y+" rellenado desde "+py+".")})
       .catch(function(){$("btnBudFill").disabled=false;msg("No se pudo rellenar todo el presupuesto.",true)});
   };
-  $("btnNames").onclick=function(){
+  function nameJobs(){
     var jobs=[];
     [["in","fabricante",state.ingresos],["out","empresa",state.gastos]].forEach(function(g){
       g[2].forEach(function(r){var nn=cleanName(r[g[1]]);if(nn&&nn!==r[g[1]])jobs.push({k:g[0],f:g[1],r:r,to:nn})});
     });
-    if(!jobs.length){msg("Todos los nombres de empresa ya están normalizados.");return}
-    var ex=jobs.slice(0,8).map(function(j){return"• "+j.r[j.f]+"  →  "+j.to}).join("\n");
-    if(!window.confirm("Se cambiarán "+jobs.length+" nombres de empresa. Por ejemplo:\n\n"+ex+(jobs.length>8?"\n…":"")+"\n\n¿Continuar?"))return;
-    var b=$("btnNames"),n=0;b.disabled=true;
-    jobs.reduce(function(ch,j){return ch.then(function(){
+    return jobs;
+  }
+  function applyNameJobs(jobs){
+    var n=0;
+    return jobs.reduce(function(ch,j){return ch.then(function(){
       var rec=Object.assign({},j.r);delete rec.id;rec[j.f]=j.to;
       return save(j.k,rec,j.r.id).then(function(){n++});
-    })},Promise.resolve())
-      .then(function(){b.disabled=false;msg(n+" nombres normalizados.");render()})
-      .catch(function(){b.disabled=false;msg("Se normalizaron "+n+" y falló alguno. Vuelve a pulsar el botón.",true);render()});
+    })},Promise.resolve()).then(function(){return n},function(e){e.done=n;throw e});
+  }
+  $("btnNames").onclick=function(){
+    var jobs=nameJobs();
+    if(!jobs.length){msg("Todos los nombres de empresa ya están normalizados.");return}
+    var b=$("btnNames");b.disabled=true;
+    applyNameJobs(jobs).then(function(n){b.disabled=false;msg(n+" nombres de empresa normalizados.");render()})
+      .catch(function(e){b.disabled=false;msg("Se normalizaron "+(e.done||0)+" y falló alguno. Vuelve a pulsar el botón.",true);render()});
   };
+  var namesDone=false;
+  function autoNames(){
+    if(namesDone)return;namesDone=true;
+    var jobs=nameJobs();if(!jobs.length)return;
+    applyNameJobs(jobs).then(function(n){msg(n+" nombres de empresa normalizados automáticamente.");render()}).catch(function(){namesDone=false});
+  }
   $("anTabs").addEventListener("click",function(e){
     var b=e.target.closest("button[data-an]");if(!b)return;
     state.an=b.dataset.an;
@@ -1106,7 +1117,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     var pp=apiList("presupuestos").then(function(rows){state.presup=rows},function(){});
     return Promise.all(["ingresos","gastos","reglas"].map(function(name){
       return apiList(name).then(function(rows){state[name]=rows});
-    }).concat([pp])).then(seedRemoteIfEmpty).then(function(){lsSave();render();setKind(state.kind)}).catch(function(err){
+    }).concat([pp])).then(seedRemoteIfEmpty).then(function(){lsSave();render();setKind(state.kind);autoNames()}).catch(function(err){
       lsLoad();render();
       if(err&&/sesion|session/i.test(err.message||""))msg(err.message,true);
     });
