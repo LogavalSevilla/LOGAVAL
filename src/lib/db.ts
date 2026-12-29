@@ -67,6 +67,7 @@ export function ensureSchema(): Promise<void> {
       .then(() => sql`ALTER TABLE ingresos ADD COLUMN IF NOT EXISTS subcategoria TEXT`)
       .then(() => sql`ALTER TABLE gastos ADD COLUMN IF NOT EXISTS subcategoria TEXT`)
       .then(() => sql`ALTER TABLE ingresos ADD COLUMN IF NOT EXISTS negocio TEXT`)
+      .then(() => sql`ALTER TABLE ingresos ADD COLUMN IF NOT EXISTS tipo TEXT`)
       .then(() => sql`ALTER TABLE gastos ADD COLUMN IF NOT EXISTS negocio TEXT`)
       .then(() => sql`ALTER TABLE documentos ADD COLUMN IF NOT EXISTS categoria TEXT`)
       .then(() => undefined);

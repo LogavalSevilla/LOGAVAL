@@ -21,13 +21,14 @@ export async function PUT(
     const iva = Number(body.iva) || 0;
     const subcategoria = String(body.subcategoria ?? "");
     const negocio = body.negocio === "TTF" ? "TTF" : "LOGAVAL";
+    const tipo = body.tipo === "C" || body.tipo === "E" ? body.tipo : "";
     await sql`
-      INSERT INTO ingresos (id, num, fecha, fabricante, base, iva, subcategoria, negocio)
-      VALUES (${id}, ${num}, ${fecha}, ${fabricante}, ${base}, ${iva}, ${subcategoria}, ${negocio})
+      INSERT INTO ingresos (id, num, fecha, fabricante, base, iva, subcategoria, negocio, tipo)
+      VALUES (${id}, ${num}, ${fecha}, ${fabricante}, ${base}, ${iva}, ${subcategoria}, ${negocio}, ${tipo})
       ON CONFLICT (id) DO UPDATE SET
         num = EXCLUDED.num, fecha = EXCLUDED.fecha, fabricante = EXCLUDED.fabricante,
         base = EXCLUDED.base, iva = EXCLUDED.iva, subcategoria = EXCLUDED.subcategoria,
-        negocio = EXCLUDED.negocio
+        negocio = EXCLUDED.negocio, tipo = EXCLUDED.tipo
     `;
   } else if (collection === "gastos") {
     const num = String(body.num ?? "");

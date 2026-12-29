@@ -305,6 +305,7 @@ dialog .x{position:absolute;top:10px;right:12px;border:0;background:transparent;
         <div class="note" id="numHint"></div>
         <label id="lblWho"><span id="whoText">Empresa</span><input id="fWho" list="whoList" required></label>
         <datalist id="whoList"></datalist>
+        <label id="lblTipo">Tipo de ingreso<select id="fTipo"><option value="">Automático (por el nº de factura)</option><option value="C">Comisiones</option><option value="E">Venta de material</option></select></label>
         <label id="lblCat" hidden>Categoría
           <select id="fCat"></select>
         </label>
@@ -363,7 +364,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   var eur0=new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:0});
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
   function fdate(s){var p=(s||"").split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:s}
-  function subOf(num){var c=String(num||"").trim().charAt(0).toUpperCase();return c==="C"||c==="E"?c:"?"}
+  function subOf(x){if(x&&typeof x==="object"){if(x.tipo==="C"||x.tipo==="E")return x.tipo;x=x.num}var c=String(x||"").trim().charAt(0).toUpperCase();return c==="C"||c==="E"?c:"?"}
   function subLabel(num){var c=subOf(num);return c==="C"?"Comisiones":c==="E"?"Venta de material":"Sin clasificar"}
   /* nombres de empresa: sin siglas societarias y con la primera letra de cada palabra en mayúscula */
   var SUF=[
@@ -392,7 +393,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function negOk(r){return state.neg==="all"||negOf(r)===state.neg}
   function negOf(r){return r&&r.negocio==="TTF"?"TTF":"LOGAVAL"}
   function negName(n){return n==="TTF"?"The Tile Finder":"LOGAVAL"}
-  function fuenteOf(r){if(negOf(r)==="TTF")return"ttf";var c=subOf(r.num);return c==="C"?"com":c==="E"?"vm":"otro"}
+  function fuenteOf(r){if(negOf(r)==="TTF")return"ttf";var c=subOf(r);return c==="C"?"com":c==="E"?"vm":"otro"}
   function isCoste(r){return COSTE_VENTAS.indexOf(r.categoria||"Otros")>=0}
   function nz(v){v=parseFloat(v);return isFinite(v)?v:0}
 
@@ -403,7 +404,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function toRec(r,from,to){
     var rec={num:r.num,fecha:r.fecha,base:nz(r.base),iva:nz(r.iva)},w=whoOf(r,from);
     if(to==="in")rec.fabricante=w;else{rec.empresa=w;rec.categoria=r.categoria||"Otros"}
-    rec.subcategoria=r.subcategoria||"";rec.negocio=r.negocio||"LOGAVAL";
+    rec.subcategoria=r.subcategoria||"";rec.negocio=r.negocio||"LOGAVAL";if(to==="in"&&r.tipo)rec.tipo=r.tipo;
     return rec;
   }
   function matchRule(num,who){
@@ -459,7 +460,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     var ys=Object.keys(set).sort().reverse();
     $("fYear").innerHTML=ys.map(function(y){return '<option'+(y===cur?' selected':'')+'>'+y+'</option>'}).join("");
   }
-  function sumSub(arr,c){return arr.filter(function(r){return subOf(r.num)===c}).reduce(function(a,r){return a+nz(r.base)},0)}
+  function sumSub(arr,c){return arr.filter(function(r){return subOf(r)===c}).reduce(function(a,r){return a+nz(r.base)},0)}
   function sum(arr,f){return arr.reduce(function(a,r){return a+nz(r[f])},0)}
 
   /* ---------- render ---------- */
@@ -733,7 +734,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     var items=o.items.slice().sort(function(a,b){return(a.r.fecha||"").localeCompare(b.r.fecha||"")});
     return '<tr class="opdet"><td colspan="7" style="background:var(--soft)"><table style="min-width:0"><thead><tr><th>Tipo</th><th>Nº factura</th><th>Fecha</th><th>Empresa</th><th>Categoría</th><th class="num">Base</th><th class="num">IVA</th><th></th></tr></thead><tbody>'+
       items.map(function(x){var r=x.r,isIn=x.k==="in";
-        return '<tr><td><span class="pill">'+(isIn?'Ingreso':'Gasto')+'</span></td><td>'+esc(r.num)+'</td><td>'+fdate(r.fecha)+'</td><td>'+esc(isIn?r.fabricante:r.empresa)+'</td><td>'+esc(isIn?subLabel(r.num):r.categoria)+'</td><td class="num">'+eur.format(nz(r.base))+'</td><td class="num">'+eur.format(nz(r.iva))+'</td><td class="acts"><button class="btn ghost small" type="button" data-opedit="'+x.k+'" data-id="'+esc(r.id)+'">Editar</button></td></tr>'}).join("")+
+        return '<tr><td><span class="pill">'+(isIn?'Ingreso':'Gasto')+'</span></td><td>'+esc(r.num)+'</td><td>'+fdate(r.fecha)+'</td><td>'+esc(isIn?r.fabricante:r.empresa)+'</td><td>'+esc(isIn?subLabel(r):r.categoria)+'</td><td class="num">'+eur.format(nz(r.base))+'</td><td class="num">'+eur.format(nz(r.iva))+'</td><td class="acts"><button class="btn ghost small" type="button" data-opedit="'+x.k+'" data-id="'+esc(r.id)+'">Editar</button></td></tr>'}).join("")+
       '</tbody></table></td></tr>';
   }
   function opsTable(rows,withProfit,title){
@@ -784,7 +785,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   function renderChart(){
     var y=$("fYear").value,months=periodMonths($("fPeriod").value);
     var IC=Array(12).fill(0),IE=Array(12).fill(0),IO=Array(12).fill(0),G=Array(12).fill(0);
-    state.ingresos.forEach(function(r){if((r.fecha||"").slice(0,4)===y&&negOk(r)){var k=subOf(r.num),a=k==="C"?IC:k==="E"?IE:IO;a[parseInt(r.fecha.slice(5,7),10)-1]+=nz(r.base)}});
+    state.ingresos.forEach(function(r){if((r.fecha||"").slice(0,4)===y&&negOk(r)){var k=subOf(r),a=k==="C"?IC:k==="E"?IE:IO;a[parseInt(r.fecha.slice(5,7),10)-1]+=nz(r.base)}});
     var I=IC.map(function(v,i){return v+IE[i]+IO[i]});$("legO").hidden=!months.some(function(i){return IO[i]>0});
     state.gastos.forEach(function(r){if((r.fecha||"").slice(0,4)===y&&negOk(r))G[parseInt(r.fecha.slice(5,7),10)-1]+=nz(r.base)});
     var mx=niceMax(Math.max.apply(null,months.map(function(i){return Math.max(I[i],G[i])})));
@@ -832,7 +833,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
       var t=nz(r.base)+nz(r.iva);tot+=t;
       var conf=state.confirmId===r.id;
       return '<tr class="'+(state.sel[r.id]?'sel':'')+'"><td class="c1"><input type="checkbox" data-act="pick" data-id="'+esc(r.id)+'"'+(state.sel[r.id]?' checked':'')+' aria-label="Seleccionar factura '+esc(r.num)+'"></td><td>'+esc(r.num)+'</td><td>'+fdate(r.fecha)+'</td><td>'+esc(isIn?r.fabricante:r.empresa)+'</td>'+
-        '<td><span class="pill">'+esc(isIn?subLabel(r.num):r.categoria)+'</span>'+(isIn?'':' <span class="pill" style="background:'+(isCoste(r)?'#e5ecfa;color:#2c518f':'#fff0d6;color:#9a6208')+'">'+(isCoste(r)?'Coste de ventas':'Operativo')+'</span>')+'</td><td>'+esc(r.subcategoria||"")+'</td><td>'+(negOf(r)==="TTF"?"Tile Finder":"LOGAVAL")+'</td>'+
+        '<td><span class="pill">'+esc(isIn?subLabel(r):r.categoria)+'</span>'+(isIn?'':' <span class="pill" style="background:'+(isCoste(r)?'#e5ecfa;color:#2c518f':'#fff0d6;color:#9a6208')+'">'+(isCoste(r)?'Coste de ventas':'Operativo')+'</span>')+'</td><td>'+esc(r.subcategoria||"")+'</td><td>'+(negOf(r)==="TTF"?"Tile Finder":"LOGAVAL")+'</td>'+
         '<td class="num">'+eur.format(nz(r.base))+'</td><td class="num">'+eur.format(nz(r.iva))+'</td><td class="num">'+eur.format(t)+'</td>'+
         '<td class="acts"><button class="btn ghost small" data-act="edit" data-id="'+esc(r.id)+'">Editar</button> '+
         '<button class="btn small danger" data-act="del" data-id="'+esc(r.id)+'">'+(conf?'¿Borrar?':'Borrar')+'</button></td></tr>';
@@ -868,7 +869,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     if(q)rows=rows.filter(function(r){return[r.num,r.fabricante,r.empresa,r.categoria,r.subcategoria].join(" ").toLowerCase().indexOf(q)>=0});
     if(!isIn&&state.cls==="coste")rows=rows.filter(isCoste);
     else if(!isIn&&state.cls==="oper")rows=rows.filter(function(r){return!isCoste(r)});
-    if(state.sub!=="all")rows=rows.filter(function(r){return isIn?subOf(r.num)===state.sub:(r.categoria||"Otros")===state.sub});
+    if(state.sub!=="all")rows=rows.filter(function(r){return isIn?subOf(r)===state.sub:(r.categoria||"Otros")===state.sub});
     return rows;
   }
   function selIds(){var v={};visibleRows().forEach(function(r){v[r.id]=1});return Object.keys(state.sel).filter(function(id){return state.sel[id]&&v[id]})}
@@ -886,7 +887,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     state.kind=k;
     $("tabIn").setAttribute("aria-pressed",k==="in");$("tabOut").setAttribute("aria-pressed",k==="out");
     $("whoText").textContent=k==="in"?"Empresa":"Empresa remitente";
-    $("lblCat").hidden=k==="in";
+    $("lblCat").hidden=k==="in";$("lblTipo").hidden=k!=="in";
     $("btnSave").textContent=(state.editId?(state.editKind&&state.editKind!==k?"Mover como ":"Actualizar "):"Guardar ")+(k==="in"?"ingreso":"gasto");
     hint();
     var names={};(k==="in"?state.ingresos:state.gastos).forEach(function(r){var n=k==="in"?r.fabricante:r.empresa;if(n)names[n]=1});
@@ -899,8 +900,8 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   }
   function msg(t,err){var m=$("msg");m.textContent=t;m.className="msg"+(err?" err":"");if(t&&!$("dlgForm").open)toast(t,err)}
   $("fCat").innerHTML=CATS.map(function(c){return"<option>"+c+"</option>"}).join("");
-  function hint(){var h=$("numHint");if(state.kind!=="in"){h.textContent="";return}var v=$("fNum").value.trim();h.textContent=!v?"Empieza por C = comisiones, por E = venta de material.":"Se clasificará como: "+subLabel(v)}
-  $("fNum").addEventListener("input",hint);
+  function hint(){var h=$("numHint");if(state.kind!=="in"){h.textContent="";return}var v=$("fNum").value.trim();var t=$("fTipo").value;h.textContent=t?"":(!v?"Si dejas el tipo en automático: C = comisiones, E = venta de material.":"Se clasificará como: "+subLabel(v))}
+  $("fNum").addEventListener("input",hint);$("fTipo").addEventListener("change",hint);
   $("tabIn").onclick=function(){setKind("in")};
   $("tabOut").onclick=function(){if(state.editId&&state.editKind==="in")$("fCat").value="Otros";setKind("out")};
   $("btnCancel").onclick=function(){resetForm();msg("");closeForm()};
@@ -910,7 +911,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     if(!state.editId){var rk=matchRule(num,who);if(rk&&rk!==k){k=rk;note=" Regla automática: guardada como "+(k==="in"?"ingreso":"gasto")+"."}}
     var rec={num:num,fecha:$("fDate").value,base:nz($("fBase").value),iva:nz($("fIva").value)};
     if(k==="in")rec.fabricante=who;else{rec.empresa=who;rec.categoria=$("fCat").value}
-    rec.subcategoria=$("fSub").value.trim();rec.negocio=$("fNeg").value;
+    rec.subcategoria=$("fSub").value.trim();rec.negocio=$("fNeg").value;if(k==="in")rec.tipo=$("fTipo").value;
     var dup=(k==="in"?state.ingresos:state.gastos).some(function(r){return r.num===rec.num&&r.id!==state.editId&&whoOf(r,k)===who});
     if(dup){msg("Ya existe una factura con ese número para esa empresa.",true);return}
     var wasEdit=!!state.editId,editId=state.editId,from=state.editKind,moving=wasEdit&&from&&from!==k;
@@ -961,7 +962,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
     state.editId=null;state.kind=k;setKind(k);state.editId=r.id;state.editKind=k;
     $("fNum").value=r.num||"";$("fDate").value=r.fecha||"";$("fWho").value=(k==="in"?r.fabricante:r.empresa)||"";
     if(k==="out")$("fCat").value=r.categoria||"Otros";
-    $("fSub").value=r.subcategoria||"";$("fNeg").value=negOf(r);
+    $("fSub").value=r.subcategoria||"";$("fNeg").value=negOf(r);$("fTipo").value=(k==="in"&&(r.tipo==="C"||r.tipo==="E"))?r.tipo:"";
     $("fBase").value=r.base;$("fIva").value=r.iva;
     $("btnCancel").hidden=false;setKind(k);msg("Editando factura "+r.num+". Cambia entre Ingreso y Gasto arriba para moverla.");
     openForm();$("fNum").focus({preventScroll:true});
@@ -1067,7 +1068,7 @@ var state={ingresos:SEED_INGRESOS,gastos:SEED_GASTOS,kind:"in",list:"in",editId:
   $("btnCsv").onclick=function(){
     var isIn=state.list==="in",rows=(isIn?state.ingresos:state.gastos).filter(inPeriod);
     var cols=isIn?["num","fecha","fabricante","tipo","subcategoria","base","iva"]:["num","fecha","empresa","categoria","subcategoria","base","iva"];
-    var csv=[cols.map(function(c){return c==="fabricante"?"empresa":c}).join(";")].concat(rows.map(function(r){return cols.map(function(c){var v=c==="tipo"?subLabel(r.num):r[c]==null?"":String(r[c]);if(c==="base"||c==="iva")v=v.replace(".",",");return'"'+v.replace(/"/g,'""')+'"'}).join(";")})).join("\n");
+    var csv=[cols.map(function(c){return c==="fabricante"?"empresa":c}).join(";")].concat(rows.map(function(r){return cols.map(function(c){var v=c==="tipo"?subLabel(r):r[c]==null?"":String(r[c]);if(c==="base"||c==="iva")v=v.replace(".",",");return'"'+v.replace(/"/g,'""')+'"'}).join(";")})).join("\n");
     var name=(isIn?"ingresos":"gastos")+"-"+$("fYear").value+".csv";
     try{
       var blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"});
